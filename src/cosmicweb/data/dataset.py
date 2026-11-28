@@ -11,6 +11,7 @@ import torch
 from torch.utils.data import Dataset
 
 from .config import ObservationConfig
+from .des_masks import BankMaskSpec, load_mask_bank
 from .forward_model import SYMMETRIES, apply_symmetry
 from .observation import make_observation
 from .splits import SPLITS
@@ -63,6 +64,10 @@ class ShearMapDataset(Dataset):
         self.map_shape = tuple(meta["map_shape"])
         self.sigma_pix = observation.sigma_pix(noise, meta["pixel_area_arcmin2"])
         self.mask_spec = observation.mask(mask)
+        if isinstance(self.mask_spec, BankMaskSpec):  # real survey masks: only this split's share of the bank
+            self.mask_spec = load_mask_bank(self.mask_spec, split)
+            if self.mask_spec.shape != self.map_shape:
+                raise ValueError(f"mask bank masks are {self.mask_spec.shape}, maps are {self.map_shape}")
         with (self.root / "manifest.csv").open(newline="", encoding="utf-8") as fh:
             rows = sorted((r for r in csv.DictReader(fh) if r["split"] == split), key=lambda r: int(r["row"]))
         self.names = [r["name"] for r in rows]

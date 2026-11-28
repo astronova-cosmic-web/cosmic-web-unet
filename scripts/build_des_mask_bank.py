@@ -1,0 +1,197 @@
+"""Build a bank of real DES survey masks for a mask level of the data config.
+
+Default (recommended): the official DES Y6 joint footprint mask, the area used by
+all DES Y6 cosmology analyses (4031 deg²), at NSIDE 131072 with bright-star and
+foreground holes:
+
+    python scripts/build_des_mask_bank.py --config configs/data.yaml --level des \
+        --y6-mask /path/to/jointmask_DESY6_2024-06-04.hsp [--download]
+
+``--download`` fetches the 696 MB file from the DES release if it is missing.
+
+Alternative: a cached .npy of NSIDE 4096 NESTED pixel indices, e.g. the DES DR2
+riz coverage map (``--query`` downloads it from the NOIRLab Astro Data Lab,
+``pip install astro-datalab``):
+
+    python scripts/build_des_mask_bank.py --config configs/data.yaml --level des \
+        --hpix /path/to/des_dr2_hpix4096.npy [--query]
+
+The bank is written to the level's ``bank`` path, with a QA figure next to it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import shutil
+import urllib.request
+from pathlib import Path
+
+import numpy as np
+
+from cosmicweb.data import BankMaskSpec, load_config
+from cosmicweb.data.des_masks import (DES_Y6_JOINT_MASK_URL, HealpixFootprint, HealSparseFootprint, build_mask_bank,
+                                      save_mask_bank)
+
+DR2_NSIDE = 4096
+DR2_QUERY = ("SELECT hpix_4096 FROM des_dr2.coverage "
+             "WHERE frac_det_r > 0.5 AND frac_det_i > 0.5 AND frac_det_z > 0.5 "
+             "AND hpix_4096 >= {lo} AND hpix_4096 < {hi}")
+
+
+def download(url: str, path: Path) -> None:
+    """Download to ``path`` via a temporary file, so an interrupted download is never mistaken for a good one."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".part")
+    print(f"Downloading {url}\n  -> {path}")
+    with urllib.request.urlopen(url) as r, open(tmp, "wb") as f:  # noqa: S310 (fixed https URL)
+        total = int(r.headers.get("Content-Length", 0))
+        done = 0
+        while chunk := r.read(1 << 22):
+            f.write(chunk)
+            done += len(chunk)
+            if total:
+                print(f"\r  {done / 1e6:,.0f} / {total / 1e6:,.0f} MB", end="", flush=True)
+    print()
+    if total and tmp.stat().st_size != total:
+        raise SystemExit(f"download incomplete: {tmp.stat().st_size} of {total} bytes; run again")
+    shutil.move(tmp, path)
+
+
+def query_noirlab(n_chunks: int = 48) -> np.ndarray:
+    """Download the DR2 footprint pixels in ``n_chunks`` index ranges (keeps each query small)."""
+    from io import StringIO
+
+    import pandas as pd
+    from dl import authClient as ac
+    from dl import queryClient as qc
+
+    token = ac.login("anonymous")
+    edges = np.linspace(0, 12 * DR2_NSIDE**2, n_chunks + 1).astype(np.int64)
+    parts = []
+    for i, (lo, hi) in enumerate(zip(edges[:-1], edges[1:])):
+        csv = qc.query(token=token, sql=DR2_QUERY.format(lo=lo, hi=hi), fmt="csv")
+        parts.append(pd.read_csv(StringIO(csv))["hpix_4096"].to_numpy(np.int64))
+        print(f"  chunk {i + 1}/{n_chunks}: {parts[-1].size:,} pixels")
+    return np.concatenate(parts)
+
+
+def check_des_band(lat_range: tuple[float, float]) -> None:
+    lo, hi = lat_range
+    print(f"footprint Dec range: {lo:.1f}° to {hi:.1f}°")
+    if lo < -80 or hi > 20:
+        raise SystemExit("footprint reaches outside the DES declination band; wrong file, NSIDE or pixel ordering?")
+
+
+def save_figure(bank: dict, path: Path, size_deg: float, title: str) -> None:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    order = np.argsort(bank["coverage"])
+    picks = order[np.linspace(0, len(order) - 1, 10).astype(int)]
+    fig = plt.figure(figsize=(16, 7))
+    ax = fig.add_subplot(2, 1, 1)
+    for s, c in zip(("train", "val", "test"), ("tab:blue", "tab:orange", "tab:green")):
+        sel = bank["split"] == s
+        lon = (bank["lon"][sel] + 180.0) % 360.0 - 180.0
+        ax.scatter(lon, bank["lat"][sel], s=10, c=c, label=f"{s} ({sel.sum()})")
+    ax.set_xlabel("RA [deg] (wrapped at 180)")
+    ax.set_ylabel("Dec [deg]")
+    ax.invert_xaxis()
+    ax.legend(loc="lower left", fontsize=8)
+    ax.set_title(f"{title}: {len(order)} mask cutouts ({size_deg}°), by split")
+    for k, i in enumerate(picks):
+        a = fig.add_subplot(2, 10, 11 + k)
+        a.imshow(bank["masks"][i], cmap="gray", vmin=0, vmax=1, interpolation="nearest")
+        a.set_title(f"{bank['split'][i]} {bank['coverage'][i]:.0%}", fontsize=8)
+        a.set_xticks([])
+        a.set_yticks([])
+    fig.tight_layout()
+    fig.savefig(path, dpi=110)
+    plt.close(fig)
+
+
+def main(argv=None) -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--config", required=True, help="data config YAML")
+    ap.add_argument("--level", default="des", help="mask level whose bank to build (default: des)")
+    ap.add_argument("--dataset-root", help="override dataset_root from the config")
+    src = ap.add_mutually_exclusive_group(required=True)
+    src.add_argument("--y6-mask", help="DES Y6 joint footprint mask (.hsp); recommended")
+    src.add_argument("--hpix", help="cached .npy of footprint pixel indices (NSIDE 4096, NESTED), e.g. DES DR2")
+    ap.add_argument("--download", action="store_true", help="download --y6-mask from the DES release if missing")
+    ap.add_argument("--query", action="store_true", help="download --hpix (DR2) from NOIRLab if missing")
+    ap.add_argument("--npix", type=int, default=512, help="mask size in pixels; must match the maps (default 512)")
+    ap.add_argument("--supersample", type=int,
+                    help="sub-samples per pixel side (default: 4 for --y6-mask, 1 for --hpix)")
+    ap.add_argument("--min-coverage", type=float, default=0.25, help="keep cutouts observing at least this fraction")
+    ap.add_argument("--seed", type=int, default=0, help="seed for the train/val/test assignment")
+    ap.add_argument("--overwrite", action="store_true", help="replace an existing bank")
+    args = ap.parse_args(argv)
+
+    cfg = load_config(args.config, dataset_root=args.dataset_root)
+    spec = cfg.observation.mask(args.level)
+    if not isinstance(spec, BankMaskSpec):
+        raise SystemExit(f"mask level {args.level!r} has no 'bank:' path in {cfg.path}")
+    if spec.bank.exists() and not args.overwrite:
+        raise SystemExit(f"{spec.bank} exists; pass --overwrite to rebuild it")
+
+    if args.y6_mask:
+        path = Path(args.y6_mask)
+        if not path.is_file():
+            if not args.download:
+                raise SystemExit(f"{path} not found; pass --download to fetch it ({DES_Y6_JOINT_MASK_URL})")
+            download(DES_Y6_JOINT_MASK_URL, path)
+        fp = HealSparseFootprint(path)
+        print(f"footprint: {path.name}, NSIDE {fp.nside_sparse}, {fp.covered.size} coverage pixels "
+              f"(NSIDE {fp.nside_coverage})")
+        supersample = args.supersample or 4
+        meta = {"source": f"DES Y6 joint footprint mask ({path.name}, {DES_Y6_JOINT_MASK_URL})",
+                "nside": fp.nside_sparse, "order": "nested", "file_bytes": path.stat().st_size}
+        title = "DES Y6 joint mask"
+    else:
+        hpix = Path(args.hpix)
+        if not hpix.is_file():
+            if not args.query:
+                raise SystemExit(f"{hpix} not found; pass --query to download DES DR2 coverage from NOIRLab")
+            print("Downloading DES DR2 riz coverage pixels from NOIRLab ...")
+            pixels = query_noirlab()
+            hpix.parent.mkdir(parents=True, exist_ok=True)
+            np.save(hpix, pixels)
+            print(f"cached {pixels.size:,} pixels to {hpix}")
+        fp = HealpixFootprint(np.load(hpix), DR2_NSIDE)
+        area = fp.area_deg2
+        print(f"footprint: {fp.pixels.size:,} pixels, {area:,.0f} deg²")
+        if not 3000 <= area <= 7000:
+            raise SystemExit(f"area {area:,.0f} deg² is not DES-like (~5000); wrong NSIDE or cut?")
+        supersample = args.supersample or 1
+        meta = {"source": f"HEALPix pixel list {hpix.name} (e.g. DES DR2 riz coverage frac_det > 0.5)",
+                "nside": DR2_NSIDE, "order": "nested", "n_footprint_pixels": int(fp.pixels.size),
+                "footprint_sha256": hashlib.sha256(fp.pixels.tobytes()).hexdigest(), "area_deg2": round(area, 1)}
+        title = "DES pixel-list footprint"
+    lat_range = fp.lat_range()
+    check_des_band(lat_range)
+
+    size_deg = cfg.build.map_size_deg
+    bank = build_mask_bank(fp, lat_range, npix=args.npix, size_deg=size_deg, min_coverage=args.min_coverage,
+                           supersample=supersample, split_fractions=cfg.build.split_fractions, seed=args.seed,
+                           progress=True)
+    meta.update({"size_deg": size_deg, "npix": args.npix, "supersample": supersample,
+                 "min_coverage": args.min_coverage, "seed": args.seed, "split_fractions": cfg.build.split_fractions})
+    save_mask_bank(spec.bank, bank, meta)
+    fig_path = spec.bank.with_suffix(".png")
+    save_figure(bank, fig_path, size_deg, title)
+
+    cov = bank["coverage"]
+    counts = {s: int((bank["split"] == s).sum()) for s in ("train", "val", "test")}
+    print(json.dumps({"bank": str(spec.bank), "masks": len(cov), "splits": counts,
+                      "coverage_quartiles": [round(float(q), 3) for q in np.percentile(cov, [0, 25, 50, 75, 100])],
+                      "interior (>=0.85)": int((cov >= 0.85).sum())}, indent=2))
+    print(f"QA figure: {fig_path}")
+
+
+if __name__ == "__main__":
+    main()

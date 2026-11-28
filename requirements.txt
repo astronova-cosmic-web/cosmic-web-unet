@@ -7,9 +7,12 @@ scikit-image>=0.24
 matplotlib>=3.9
 pandas>=2.2
 pyyaml>=6.0
+astropy-healpix>=1.0   # DES mask bank (scripts/build_des_mask_bank.py)
+healsparse>=1.10      # DES Y6 joint footprint mask (scripts/build_des_mask_bank.py)
 tqdm
 tensorboard
 pytest>=8
 # optional
+# astro-datalab      (not installed by default) only to download the DES footprint (build_des_mask_bank.py --query)
 wandb
 jupyterlab>=4

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .des_masks import BankMaskSpec
 from .forward_model import kappa_to_shear
 
 __all__ = ["plot_examples", "plot_condition_grid", "write_phase1_report"]
@@ -130,7 +131,9 @@ def write_phase1_report(
     redshifts = ", ".join(str(z) for z in meta["build"]["redshifts"])
 
     noise_names = tuple(observation.noise_levels)
-    mask_names = tuple(observation.mask_levels)
+    # bank levels are shown only once their bank file has been built
+    mask_names = tuple(m for m, spec in observation.mask_levels.items()
+                       if not isinstance(spec, BankMaskSpec) or spec.bank.is_file())
     map_name = None
     for noise in noise_names:
         ds = ShearMapDataset(root, split, observation, noise, mask, mode="full")
@@ -154,7 +157,9 @@ def write_phase1_report(
         f"| `{n}` | `{observation.noise_levels[n]}` | `{observation.sigma_pix(n, area):.4f}` |"
         for n in noise_names
     )
-    mask_summary = ", ".join(f"`{m}` (`{observation.mask(m).fraction:.0%}`)" for m in mask_names)
+    mask_summary = ", ".join(f"`{m}` (mask bank `{observation.mask(m).bank.name}`)"
+                             if isinstance(observation.mask(m), BankMaskSpec)
+                             else f"`{m}` (`{observation.mask(m).fraction:.0%}`)" for m in mask_names)
     qa_sections = "\n\n".join(
         f"### `{n}` Noise (`σ_pix = {observation.sigma_pix(n, area):.3f}`)\n"
         f"![QA {split} {n} noise {mask} mask](figures/qa_{split}_{n}_{mask}.png)"

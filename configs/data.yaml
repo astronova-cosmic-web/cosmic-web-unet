@@ -41,3 +41,8 @@ observation:
     low:  {fraction: 0.05, edge_px: 4, gap_height_px: [4, 8],  star_radius_px: [2, 8]}
     mid:  {fraction: 0.15, edge_px: 8, gap_height_px: [6, 12], star_radius_px: [3, 13]}
     high: {fraction: 0.30, edge_px: 8, gap_height_px: [6, 12], star_radius_px: [3, 20]}
+    # Real DES survey masks: cutouts of the DES Y6 joint footprint mask (survey edges, bright-star and
+    # foreground holes). Build the bank once with scripts/build_des_mask_bank.py (notebooks/des_masks.ipynb).
+    # Path is relative to dataset_root. Optional min_coverage / max_coverage keep only bank masks in that
+    # observed-fraction range, e.g. des_interior: {bank: <same file>, min_coverage: 0.85}.
+    des:  {bank: generated_data/des_masks/des_y6_jointmask_v1.npz}
