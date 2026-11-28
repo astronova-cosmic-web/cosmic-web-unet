@@ -59,8 +59,9 @@ Steps, always on the **full** map before any cropping:
    Axis 0 is y and axis 1 is x. The DC mode and the Nyquist row/column are dropped. Shear is computed on the full
    periodic map; computing it on a crop would wrongly wrap the edges.
 2. **Shape noise**: independent Gaussian noise per component and pixel,
-   σ_pix = σ_e / √(2 n_gal A_pix), where σ_e is the *total* ellipticity dispersion and
-   A_pix = (3.5° · 60 / 512)² ≈ 0.168 arcmin².
+   σ_pix = σ_e / √(n_gal A_pix), where σ_e is the ellipticity dispersion **per component**
+   (σ_e² = ½⟨e₁² + e₂²⟩, the DES/LSST convention: Gatti et al. 2021 Table 1, Yamamoto et al. 2025
+   Eq. 13, Chang et al. 2013 §2), n_gal the effective source density and A_pix = (3.5° · 60 / 512)² ≈ 0.168 arcmin².
 3. **Mask**: edge border, one full-width chip gap, then bright-star holes until the target
    masked fraction is reached. Sizes are in pixels; 1 px ≈ 0.41 arcmin.
 
@@ -69,11 +70,16 @@ Levels (tasks 1.3, 1.4) are named in the config:
 | Noise | n_gal [arcmin⁻²] | σ_pix | | Mask | fraction | edge |
 |---|---|---|---|---|---|---|
 | `none` | – | 0 | | `none` | 0 | 0 |
-| `low` | 30 (LSST-like) | 0.088 | | `low` | 5% | 4 px |
-| `mid` | 15 | 0.125 | | `mid` | 15% | 8 px |
-| `high` | 6 (DES SV-like) | 0.197 | | `high` | 30% | 8 px |
+| `low` | 30 (LSST-like) | 0.116 | | `low` | 5% | 4 px |
+| `mid` | 15 | 0.164 | | `mid` | 15% | 8 px |
+| `high` | 5.59 (DES Y3) | 0.268 | | `high` | 30% | 8 px |
 
-The noise and mask levels are **placeholders until agreed with the advisor (task 0.4).**
+σ_e = 0.26 per component: DES Y3 measured 0.261 with n_eff = 5.59 arcmin⁻² (Gatti et al. 2021), DES Y6
+0.289 with 8.22 (Yamamoto et al. 2025), and LSST forecasts use 0.26 (Chang et al. 2013). Before
+Nov 2026 the code treated σ_e as the total dispersion (an extra √2), which made every level ≈ 1.4×
+too quiet; results from before that change are not comparable.
+
+The noise and mask levels are **survey-based defaults until agreed with the advisor (task 0.4).**
 
 **Reproducibility.** Noise and masks are seeded by `observation.seed` and the map's file name,
 so a given map always gets the same observation on any machine and with any file order. Noise and

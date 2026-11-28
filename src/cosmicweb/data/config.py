@@ -61,7 +61,7 @@ class ObservationConfig:
     """How a clean κ map becomes a noisy, masked shear observation."""
 
     seed: int = 1234  # noise/mask seed; keep fixed so val/test inputs never change
-    sigma_e: float = 0.28  # total intrinsic ellipticity dispersion (per component: /√2)
+    sigma_e: float = 0.26  # intrinsic ellipticity dispersion PER COMPONENT (DES Y3 0.261, LSST 0.26)
     scale: float = 10.0  # multiplies shear and κ so values are O(1) for the network
     zero_mean_target: bool = True  # subtract the full-map κ mean (shear cannot measure it)
     noise_levels: dict[str, dict[str, float]] = field(default_factory=lambda: {"none": {"sigma_pix": 0.0}})

@@ -184,7 +184,7 @@ Milestone summary generated from `dataset.json` (`src/cosmicweb/data/`).
 {noise_rows}
 
 * Mask levels: {mask_summary}.
-* `σ_e = {observation.sigma_e}` (`σ_pix = σ_e / √(2 n_gal A_pix)`).
+* `σ_e = {observation.sigma_e}` per component (`σ_pix = σ_e / √(n_gal A_pix)`).
 
 ## Visual QA (`{map_name}`, `{split}` split, `mask={mask}`)
 

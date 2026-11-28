@@ -20,17 +20,19 @@ build:
 # --- Generating observations on the fly ------------------------------------
 observation:
   seed: 1234                # noise/mask seed. Keep fixed: val/test inputs depend on it
-  sigma_e: 0.28             # TOTAL intrinsic ellipticity dispersion; σ_pix = σ_e / sqrt(2 n_gal A_pix)
+  # Intrinsic ellipticity dispersion PER COMPONENT, as DES and LSST quote it: σ_pix = σ_e / sqrt(n_gal A_pix).
+  # DES Y3: 0.261 at n_eff 5.59 (Gatti+21); DES Y6: 0.289 at 8.22 (Yamamoto+25); LSST: 0.26 (Chang+13).
+  sigma_e: 0.26
   scale: 10.0               # multiply shear and κ by this for the network (Jeffrey et al. 2020)
   zero_mean_target: true    # remove each full map's mean κ (shear cannot measure it)
 
-  # Noise levels (task 1.3). n_gal in galaxies/arcmin²; or give sigma_pix directly.
-  # PLACEHOLDER values; confirm the final three with the advisor (task 0.4).
+  # Noise levels (task 1.3). n_gal = effective density in galaxies/arcmin²; or give sigma_pix directly.
+  # Survey-based defaults; confirm the final three with the advisor (task 0.4).
   noise_levels:
     none: {sigma_pix: 0.0}  # noiseless, for debugging
-    low:  {n_gal: 30.0}     # LSST-like
-    mid:  {n_gal: 15.0}
-    high: {n_gal: 6.0}      # DES SV-like
+    low:  {n_gal: 30.0}     # LSST-like (σ_pix 0.116)
+    mid:  {n_gal: 15.0}     # (σ_pix 0.164)
+    high: {n_gal: 5.59}     # DES Y3 (σ_pix 0.268)
 
   # Mask levels (task 1.4). fraction = total masked fraction incl. edges and gap.
   # Sizes are in pixels (1 px ≈ 0.41 arcmin for 512² maps of 3.5°).

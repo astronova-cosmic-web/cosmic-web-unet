@@ -109,7 +109,7 @@ def test_config_paths_and_validation(tmp_path):
     assert cfg.build.output_dir == (tmp_path / "data" / "gen" / "out").resolve()
     assert load_config(cfg_dir / "c.yaml", dataset_root=tmp_path).build.source == (tmp_path / "raw").resolve()
     assert cfg.observation.mask("mid").gap_height_px == (1, 3)
-    assert cfg.observation.sigma_pix("high", 1.0) == pytest.approx(0.28 / np.sqrt(12))
+    assert cfg.observation.sigma_pix("high", 1.0) == pytest.approx(0.28 / np.sqrt(6))  # σ_e per component, n_gal = 6
     with pytest.raises(KeyError):
         cfg.observation.sigma_pix("extreme", 1.0)
 
