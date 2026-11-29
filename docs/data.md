@@ -139,6 +139,12 @@ how its random distributions are generated between releases. Record the environm
 `"random"` `crops_per_map` random crops per map that move with `set_epoch(epoch)`. Call
 `set_epoch` at the start of every epoch, and do not combine it with `persistent_workers=True`.
 
+**Speed.** Each item builds the full-map observation (shear, noise, mask) before cropping, which is
+most of the CPU cost (≈ 20–45 ms per 512² map). The dataset keeps the last observation, so
+consecutive items of the same map build it once. Validation tiles are read in order and benefit
+automatically; for training, `MapGroupedSampler` shuffles the maps but keeps each map's crops
+together (the trainer's `data.group_crops`, on by default). The items are identical either way.
+
 ## 4. Leakage
 
 All maps of one line of sight (for example the same realization at several redshifts) go to one

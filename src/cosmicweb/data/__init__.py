@@ -9,7 +9,7 @@ Typical use::
     train = ShearMapDataset(cfg.build.output_dir, "train", cfg.observation, "high", "mid",
                             mode="random", augment=True, resample_each_epoch=True)
 
-``ShearMapDataset`` needs PyTorch and is imported lazily, so the NumPy-only parts
+``ShearMapDataset`` and ``MapGroupedSampler`` need PyTorch and are imported lazily, so the NumPy-only parts
 work without it.
 """
 
@@ -24,7 +24,8 @@ from .observation import make_observation, map_key
 from .splits import SPLITS, LeakageError, assign_splits, check_leakage
 
 __all__ = [
-    "BankMaskSpec", "BuildConfig", "DataConfig", "LeakageError", "MapInfo", "MapSource", "MaskBank", "MaskSpec",
+    "BankMaskSpec", "BuildConfig", "DataConfig", "LeakageError", "MapGroupedSampler", "MapInfo", "MapSource", "MaskBank",
+    "MaskSpec",
     "ObservationConfig", "SPLITS", "SYMMETRIES", "ShearMapDataset", "add_shape_noise", "apply_symmetry",
     "assign_splits", "build_dataset", "check_leakage", "generate_mask", "kappa_to_shear", "load_config",
     "load_kappa", "load_mask_bank", "make_observation", "map_key", "parse_map_name", "pixel_area_arcmin2",
@@ -33,8 +34,8 @@ __all__ = [
 
 
 def __getattr__(name):
-    if name == "ShearMapDataset":
-        from .dataset import ShearMapDataset
+    if name in ("ShearMapDataset", "MapGroupedSampler"):
+        from . import dataset
 
-        return ShearMapDataset
+        return getattr(dataset, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
