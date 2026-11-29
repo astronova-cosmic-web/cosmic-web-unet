@@ -83,9 +83,10 @@ too quiet; results from before that change are not comparable.
 The noise and mask levels are **survey-based defaults until agreed with the advisor (task 0.4).**
 
 **DES survey masks (`mask=des`).** Real survey geometry, cut from an official DES Y6 footprint
-mask. There are two sources; build the bank once with `notebooks/des_masks.ipynb` (`SOURCE`), or:
+mask. There are two sources, each with its own bank and mask level; build each bank once with
+`notebooks/des_masks.ipynb` (`SOURCE`), or:
 
-- **Y6 BAO mask (default):** `DESY6BAO_mask.fits.gz`, 71 MB, the large-scale-structure footprint of the
+- **Y6 BAO mask (level `des`, default):** `DESY6BAO_mask.fits.gz`, 71 MB, the large-scale-structure footprint of the
   DES Y6 BAO analysis. It lists NSIDE 4096 RING pixels (≈ 0.86′) with their observed fraction
   `FRAC_DET_GRIZ`, after foreground masking. It has the survey edges and the larger holes; holes
   smaller than ~1′ are not resolved.
@@ -94,11 +95,16 @@ mask. There are two sources; build the bank once with `notebooks/des_masks.ipynb
   python scripts/build_des_mask_bank.py --config configs/data.yaml --level des     --y6-bao-mask /content/drive/MyDrive/Astronova/Research/DataSet/external/DESY6BAO_mask.fits.gz --download
   ```
 
-- **Y6 joint mask:** `jointmask_DESY6_2024-06-04.hsp`, 696 MB, the area of all DES Y6 cosmology analyses
-  (4031 deg²) as a boolean HealSparse map at NSIDE 131072 (≈ 1.6″) with every bright-star hole.
-  **The DES server streams at ~100 KB/s and drops connections after about an hour, and it cannot resume
-  a download** (a request that starts deep in the file stalls), so the file usually cannot be
-  downloaded. Use it if you get a copy another way (`--y6-mask <file>.hsp`, needs `healsparse`).
+- **Y6 joint mask (level `des_joint`):** `jointmask_DESY6_2024-06-04.hsp`, 730 MB, the area of all DES Y6
+  cosmology analyses (4031 deg²) as a boolean HealSparse map at NSIDE 131072 (≈ 1.6″) with every
+  bright-star hole. **The DES server is slow (100–500 KB/s), drops connections after about an hour, and
+  cannot resume a download** (a request that starts deep in the file stalls), so the download only
+  finishes when the server is fast. It did once on Colab, in the US night. Once it is on Drive, the
+  notebook copies it from there. Needs `healsparse`.
+
+  ```bash
+  python scripts/build_des_mask_bank.py --config configs/data.yaml --level des_joint --y6-mask /content/drive/MyDrive/Astronova/Research/DataSet/external/jointmask_DESY6_2024-06-04.hsp
+  ```
 
 - **Cutouts:** the footprint's declination band is tiled with non-overlapping 3.5° gnomonic
   squares (512², the map geometry). Each map pixel (0.41′) is observed if its centre is inside the

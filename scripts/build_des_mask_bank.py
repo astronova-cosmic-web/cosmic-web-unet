@@ -91,6 +91,15 @@ def check_des_band(lat_range: tuple[float, float]) -> None:
         raise SystemExit("footprint reaches outside the DES declination band; wrong file, NSIDE or pixel ordering?")
 
 
+def file_sha256(path: Path) -> str:
+    """SHA-256 of a file, read in 16 MB chunks."""
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 24), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def save_figure(bank: dict, path: Path, size_deg: float, title: str) -> None:
     import matplotlib
 
@@ -160,7 +169,8 @@ def main(argv=None) -> None:
               f"(NSIDE {fp.nside_coverage})")
         supersample = args.supersample or 4
         meta = {"source": f"DES Y6 joint footprint mask ({path.name}, {DES_Y6_JOINT_MASK_URL})",
-                "nside": fp.nside_sparse, "order": "nested", "file_bytes": path.stat().st_size}
+                "nside": fp.nside_sparse, "order": "nested", "file_bytes": path.stat().st_size,
+                "file_sha256": file_sha256(path)}
         title = "DES Y6 joint mask"
     elif args.y6_bao_mask:
         path = Path(args.y6_bao_mask)
