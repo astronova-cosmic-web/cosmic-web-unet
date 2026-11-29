@@ -103,6 +103,12 @@ def plot_condition_grid(
     return fig
 
 
+def _n_gal(level) -> str:
+    """The n_gal cell of the report's noise table (a level may set sigma_pix directly instead)."""
+    n_gal = level.get("n_gal") if isinstance(level, dict) else getattr(level, "n_gal", None)
+    return f"`{n_gal:g}`" if n_gal is not None else "— (fixed σ_pix)"
+
+
 def write_phase1_report(
     dataset_root: str | Path,
     report_dir: str | Path,
@@ -154,7 +160,7 @@ def write_phase1_report(
     plt.close(grid_fig)
 
     noise_rows = "\n".join(
-        f"| `{n}` | `{observation.noise_levels[n]}` | `{observation.sigma_pix(n, area):.4f}` |"
+        f"| `{n}` | {_n_gal(observation.noise_levels[n])} | `{observation.sigma_pix(n, area):.4f}` |"
         for n in noise_names
     )
     mask_summary = ", ".join(f"`{m}` (mask bank `{observation.mask(m).bank.name}`)"
