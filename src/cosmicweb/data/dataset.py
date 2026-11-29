@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from torch.utils.data import Dataset
+from torch.utils.data import Dataset, Sampler
 
 from .config import ObservationConfig
 from .des_masks import BankMaskSpec, load_mask_bank
@@ -16,7 +16,7 @@ from .forward_model import SYMMETRIES, apply_symmetry
 from .observation import make_observation
 from .splits import SPLITS
 
-__all__ = ["ShearMapDataset"]
+__all__ = ["MapGroupedSampler", "ShearMapDataset"]
 
 MODES = ("full", "tiles", "random")
 
@@ -41,6 +41,10 @@ class ShearMapDataset(Dataset):
 
     Call :meth:`set_epoch` at the start of every epoch. With
     ``persistent_workers=True`` the workers keep their own copies and miss it.
+
+    The last full-map observation is kept, so consecutive items of the same map
+    (its crops or tiles) build it only once; results are identical either way.
+    Use :class:`MapGroupedSampler` to shuffle while keeping a map's items together.
     """
 
     def __init__(self, root: str | Path, split: str, observation: ObservationConfig, noise: str, mask: str, *,
@@ -74,6 +78,7 @@ class ShearMapDataset(Dataset):
         self._keys = [int(r["map_key"]) for r in rows]
         self._path = self.root / f"kappa_{split}.npy"
         self._kappa = None
+        self._cache = None  # (map_index, epoch or None, x, y) of the last full-map observation
         if self.kappa.shape != (len(rows), *self.map_shape):
             raise ValueError(f"{self._path} has shape {self.kappa.shape}, manifest expects "
                              f"{(len(rows), *self.map_shape)}")
@@ -91,6 +96,7 @@ class ShearMapDataset(Dataset):
     def __getstate__(self):
         state = self.__dict__.copy()
         state["_kappa"] = None  # never pickle the memory map (it would copy the data)
+        state["_cache"] = None
         return state
 
     def set_epoch(self, epoch: int) -> None:
@@ -109,6 +115,18 @@ class ShearMapDataset(Dataset):
     def _rng(self, index: int, stream: int) -> np.random.Generator:
         return np.random.default_rng([self.obs.seed, self.epoch, index, stream])
 
+    def _observation(self, map_index: int) -> tuple[np.ndarray, np.ndarray]:
+        """Full-map (x, y) of one map, reused while consecutive items come from the same map."""
+        epoch = self.epoch if self.resample_each_epoch else None
+        if self._cache is None or self._cache[:2] != (map_index, epoch):
+            x, y = make_observation(np.asarray(self.kappa[map_index]), self.sigma_pix, self.mask_spec,
+                                    self.obs.seed, self._keys[map_index], epoch=epoch,
+                                    zero_mean_target=self.obs.zero_mean_target)
+            x.setflags(write=False)  # crops are views: never let them change the cached map
+            y.setflags(write=False)
+            self._cache = (map_index, epoch, x, y)
+        return self._cache[2], self._cache[3]
+
     def __getitem__(self, index: int) -> dict:
         if not 0 <= index < len(self):
             raise IndexError(index)
@@ -124,10 +142,7 @@ class ShearMapDataset(Dataset):
             y0 = int(rng.integers(0, self.map_shape[0] - p + 1))
             x0 = int(rng.integers(0, self.map_shape[1] - p + 1))
 
-        x, y = make_observation(np.asarray(self.kappa[map_index]), self.sigma_pix, self.mask_spec,
-                                self.obs.seed, self._keys[map_index],
-                                epoch=self.epoch if self.resample_each_epoch else None,
-                                zero_mean_target=self.obs.zero_mean_target)
+        x, y = self._observation(map_index)
         if self.mode != "full":
             x, y = x[:, y0:y0 + p, x0:x0 + p], y[y0:y0 + p, x0:x0 + p]
         y = y[None]
@@ -141,3 +156,34 @@ class ShearMapDataset(Dataset):
         x[:2] *= self.obs.scale
         y *= self.obs.scale
         return {"x": torch.from_numpy(x), "y": torch.from_numpy(y), "map_index": map_index, "y0": y0, "x0": x0}
+
+
+class MapGroupedSampler(Sampler[int]):
+    """Shuffle the maps but keep each map's items (crops or tiles) together.
+
+    Item order is a random permutation of maps, each followed by all of its
+    ``per_map`` items, so a dataset builds every map's observation once per
+    epoch instead of once per item. A batch of ``B`` then holds ``B / per_map``
+    maps. The order depends only on ``(seed, epoch)``; call :meth:`set_epoch`.
+    """
+
+    def __init__(self, n_maps: int, per_map: int, seed: int = 0):
+        if n_maps < 1 or per_map < 1:
+            raise ValueError("n_maps and per_map must be >= 1")
+        self.n_maps, self.per_map, self.seed = int(n_maps), int(per_map), int(seed)
+        self.epoch = 0
+
+    @classmethod
+    def for_dataset(cls, ds: ShearMapDataset, seed: int = 0) -> MapGroupedSampler:
+        return cls(len(ds.names), ds._per_map(), seed)
+
+    def set_epoch(self, epoch: int) -> None:
+        self.epoch = int(epoch)
+
+    def __len__(self) -> int:
+        return self.n_maps * self.per_map
+
+    def __iter__(self):
+        maps = np.random.default_rng([self.seed, self.epoch]).permutation(self.n_maps)
+        order = maps[:, None] * self.per_map + np.arange(self.per_map)[None, :]
+        return iter(order.ravel().tolist())

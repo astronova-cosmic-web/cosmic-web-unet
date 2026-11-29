@@ -30,6 +30,10 @@ DEFAULTS: dict[str, Any] = {
                 "resample_each_epoch": False},  # val must keep augment/resample off (checked)
         "batch_size": 16,
         "num_workers": 2,
+        # Keep each map's training crops together in the shuffled order, so its observation is built once per
+        # epoch instead of once per crop (about crops_per_map times less CPU work). A batch then holds
+        # batch_size / crops_per_map maps. Validation tiles are always read map by map.
+        "group_crops": True,
     },
     "model": {"base_channels": 32, "depth": 4, "norm": "batch", "padding_mode": "zeros"},
     "loss": {"name": "mse"},

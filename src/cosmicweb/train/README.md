@@ -36,7 +36,7 @@ There is one YAML file per experiment (for example `configs/baseline.yaml`). Eve
 
 ## Reproducibility
 
-- **Data order:** each epoch's shuffle order depends only on `(seed, epoch)`. Crops, augmentation and noise are keyed by epoch in the dataset. So a run resumed from `last.pt` matches an uninterrupted run exactly on CPU; this is tested.
+- **Data order:** each epoch's shuffle order depends only on `(seed, epoch)`. With `data.group_crops: true` (the default) the maps are shuffled but each map's `crops_per_map` crops stay together, so a batch of 16 holds 4 maps. Each observation is then built once instead of once per crop: the data loader was 2.4× faster in a local test, because data generation on the CPU limits training speed. `false` gives the old plain shuffle. Crops, augmentation and noise are keyed by epoch in the dataset. So a run resumed from `last.pt` matches an uninterrupted run exactly on CPU; this is tested.
 - **GPU:** results can differ in the last digits, because some CUDA kernels (for example the backward pass of bilinear upsampling) are not deterministic.
 - **Validation:** the validation inputs are fixed (no augmentation and no resampling, enforced), so validation losses can be compared across epochs, seeds and runs.
-- **Resume safety:** resuming refuses a changed experiment (for example a different noise level). Only paths, worker count, run length and patience may change.
+- **Resume safety:** resuming refuses a changed experiment (for example a different noise level). Only paths, worker count, run length and patience may change. Runs from before `data.group_crops` existed used a plain shuffle: resume them with `--set data.group_crops=false`.

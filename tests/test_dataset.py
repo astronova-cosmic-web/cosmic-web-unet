@@ -105,3 +105,81 @@ def test_bad_arguments(built):
         _ds(built, mode="tiles", patch_size=48)
     with pytest.raises(KeyError):
         _ds(built, noise="extreme")
+
+
+# --- observation cache and map-grouped sampling --------------------------------------------------
+
+def _count_observations(monkeypatch):
+    from cosmicweb.data import dataset as dsmod
+
+    calls = []
+    real = dsmod.make_observation
+
+    def counting(*a, **kw):
+        calls.append(a[4])  # map key
+        return real(*a, **kw)
+
+    monkeypatch.setattr(dsmod, "make_observation", counting)
+    return calls
+
+
+def test_cache_builds_each_map_once_and_never_changes_items(built, monkeypatch):
+    from cosmicweb.data import MapGroupedSampler
+
+    kw = dict(mode="random", patch_size=32, crops_per_map=4, augment=True, resample_each_epoch=True)
+    ref = _ds(built, **kw)
+    ref.set_epoch(2)
+    expected = {}
+    for i in range(len(ref)):  # one fresh dataset per item: no cache at all
+        fresh = _ds(built, **kw)
+        fresh.set_epoch(2)
+        expected[i] = fresh[i]
+
+    calls = _count_observations(monkeypatch)
+    ds = _ds(built, **kw)
+    ds.set_epoch(2)
+    sampler = MapGroupedSampler.for_dataset(ds, seed=0)
+    sampler.set_epoch(2)
+    order = list(sampler)
+    for i in order + order[:4]:  # and again: cached items must be unchanged by earlier use
+        item = ds[i]
+        assert torch.equal(item["x"], expected[i]["x"]) and torch.equal(item["y"], expected[i]["y"])
+    assert len(calls) == len(ds.names) + 1  # once per map, plus the re-read of the first map
+
+    calls.clear()
+    tiles = _ds(built, "val", mode="tiles", patch_size=32)
+    for i in range(len(tiles)):  # validation is read in order, map by map
+        tiles[i]
+    assert len(calls) == len(tiles.names)
+
+
+def test_cache_follows_the_epoch(built):
+    ds = _ds(built, mode="random", patch_size=32, crops_per_map=2, resample_each_epoch=True)
+    a = ds[0]["x"]
+    ds.set_epoch(1)
+    b = ds[0]["x"]
+    other = _ds(built, mode="random", patch_size=32, crops_per_map=2, resample_each_epoch=True)
+    other.set_epoch(1)
+    assert torch.equal(b, other[0]["x"]) and not torch.equal(a, b)
+
+
+def test_map_grouped_sampler():
+    from cosmicweb.data import MapGroupedSampler
+
+    s = MapGroupedSampler(5, 3, seed=1)
+    order = list(s)
+    assert sorted(order) == list(range(15)) and len(s) == 15
+    groups = [order[i:i + 3] for i in range(0, 15, 3)]
+    assert all(g == list(range(g[0], g[0] + 3)) and g[0] % 3 == 0 for g in groups)  # a map's items stay together
+    assert list(MapGroupedSampler(5, 3, seed=1)) == order  # depends only on (seed, epoch)
+    s.set_epoch(1)
+    assert list(s) != order
+    assert list(MapGroupedSampler(5, 3, seed=2)) != order
+    with pytest.raises(ValueError):
+        MapGroupedSampler(0, 3)
+
+
+def test_pickled_dataset_drops_the_cache(built):
+    ds = _ds(built)
+    ds[0]
+    assert ds._cache is not None and pickle.loads(pickle.dumps(ds))._cache is None

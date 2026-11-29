@@ -132,6 +132,27 @@ def test_resume_after_interruption_matches_uninterrupted_run(tmp_path, built):
     assert info["epochs_completed"] == 3 and len(info["sessions"]) == 2
 
 
+def test_plain_shuffle_still_works_and_old_runs_resume(tmp_path, built):
+    grouped = experiment(tmp_path, built, ["output.name=g"])
+    plain = experiment(tmp_path, built, ["output.name=p", "data.group_crops=false"])
+    assert grouped["data"]["group_crops"] is True
+    train(grouped, verbose=False)
+    train(plain, verbose=False)
+    assert not same_weights(weights(grouped), weights(plain))  # different batches
+
+    old = experiment(tmp_path, built, ["output.name=old", "data.group_crops=false", "train.epochs=1"])
+    train(old, verbose=False)
+    ckpt = run_dir(old) / "checkpoints" / "last.pt"
+    state = torch.load(ckpt, weights_only=False)
+    del state["config"]["data"]["group_crops"]  # a run made before the option existed
+    torch.save(state, ckpt)
+    more = experiment(tmp_path, built, ["output.name=old", "data.group_crops=false", "train.epochs=2"])
+    with pytest.warns(RuntimeWarning, match="epochs changed"):
+        assert train(more, resume=True, verbose=False)["epochs_completed"] == 2
+    with pytest.raises(ValueError, match="group_crops"):
+        train(experiment(tmp_path, built, ["output.name=old", "train.epochs=3"]), resume=True, verbose=False)
+
+
 def test_run_folder_guards(tmp_path, built):
     cfg = experiment(tmp_path, built, ["train.epochs=1"])
     with pytest.raises(FileNotFoundError):

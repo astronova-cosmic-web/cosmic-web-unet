@@ -38,7 +38,7 @@ from torch import nn
 from torch.utils.data import DataLoader
 
 from ..data import load_config
-from ..data.dataset import ShearMapDataset
+from ..data.dataset import MapGroupedSampler, ShearMapDataset
 from ..models import UNet
 from .config import run_name
 
@@ -134,15 +134,26 @@ def _build_datasets(cfg: dict):
 
 
 def _loader(ds, cfg: dict, train: bool, epoch: int, device: torch.device) -> DataLoader:
-    g = torch.Generator()
-    g.manual_seed(cfg["train"]["seed"] * 1_000_003 + epoch)  # shuffle order depends only on (seed, epoch)
-    return DataLoader(ds, batch_size=cfg["data"]["batch_size"], shuffle=train, generator=g if train else None,
-                      drop_last=train, num_workers=cfg["data"]["num_workers"],
-                      pin_memory=device.type == "cuda", persistent_workers=False)
+    # Shuffle order depends only on (seed, epoch). Validation is read in order, map by map, so each map's
+    # tiles reuse one observation; with data.group_crops training crops do the same (MapGroupedSampler).
+    seed = cfg["train"]["seed"]
+    kw = {}
+    if train and cfg["data"]["group_crops"]:
+        sampler = MapGroupedSampler.for_dataset(ds, seed=seed)
+        sampler.set_epoch(epoch)
+        kw["sampler"] = sampler
+    elif train:
+        g = torch.Generator()
+        g.manual_seed(seed * 1_000_003 + epoch)
+        kw.update(shuffle=True, generator=g)
+    return DataLoader(ds, batch_size=cfg["data"]["batch_size"], drop_last=train,
+                      num_workers=cfg["data"]["num_workers"], pin_memory=device.type == "cuda",
+                      persistent_workers=False, **kw)
 
 
 def _check_resume_config(saved: dict, new: dict) -> None:
     a, b = _flatten(saved), _flatten(new)
+    a.setdefault("data.group_crops", False)  # runs from before the option used a plain shuffle
     changed = sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
     blocked = [k for k in changed if k not in RESUMABLE_CHANGES]
     if blocked:
