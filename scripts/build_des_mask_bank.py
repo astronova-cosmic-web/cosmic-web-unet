@@ -8,6 +8,13 @@ foreground holes:
         --y6-mask /path/to/jointmask_DESY6_2024-06-04.hsp [--download]
 
 ``--download`` fetches the 696 MB file from the DES release if it is missing.
+The DES server streams at ~100 KB/s and drops connections after about an hour,
+so this download may never finish; then use the Y6 BAO mask instead.
+
+Y6 BAO mask: the DES Y6 large-scale-structure (BAO) footprint, 71 MB, as NSIDE
+4096 (≈ 0.86′) pixels with foreground masking, so it misses holes smaller than ~1′:
+
+    python scripts/build_des_mask_bank.py --config configs/data.yaml --level des         --y6-bao-mask /path/to/DESY6BAO_mask.fits.gz [--download]
 
 Alternative: a cached .npy of NSIDE 4096 NESTED pixel indices, e.g. the DES DR2
 riz coverage map (``--query`` downloads it from the NOIRLab Astro Data Lab,
@@ -31,8 +38,8 @@ from pathlib import Path
 import numpy as np
 
 from cosmicweb.data import BankMaskSpec, load_config
-from cosmicweb.data.des_masks import (DES_Y6_JOINT_MASK_URL, HealpixFootprint, HealSparseFootprint, build_mask_bank,
-                                      save_mask_bank)
+from cosmicweb.data.des_masks import (DES_Y6_BAO_MASK_URL, DES_Y6_JOINT_MASK_URL, HealpixFootprint, HealSparseFootprint,
+                                      build_mask_bank, save_mask_bank)
 
 DR2_NSIDE = 4096
 DR2_QUERY = ("SELECT hpix_4096 FROM des_dr2.coverage "
@@ -121,12 +128,15 @@ def main(argv=None) -> None:
     ap.add_argument("--dataset-root", help="override dataset_root from the config")
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--y6-mask", help="DES Y6 joint footprint mask (.hsp); recommended")
+    src.add_argument("--y6-bao-mask", help="DES Y6 BAO mask (.fits.gz), NSIDE 4096; small and quick to download")
     src.add_argument("--hpix", help="cached .npy of footprint pixel indices (NSIDE 4096, NESTED), e.g. DES DR2")
-    ap.add_argument("--download", action="store_true", help="download --y6-mask from the DES release if missing")
+    ap.add_argument("--download", action="store_true", help="download --y6-mask / --y6-bao-mask from the DES release if missing")
     ap.add_argument("--query", action="store_true", help="download --hpix (DR2) from NOIRLab if missing")
+    ap.add_argument("--min-frac", type=float, default=0.0,
+                    help="--y6-bao-mask: drop pixels observed less than this fraction (default: keep all)")
     ap.add_argument("--npix", type=int, default=512, help="mask size in pixels; must match the maps (default 512)")
     ap.add_argument("--supersample", type=int,
-                    help="sub-samples per pixel side (default: 4 for --y6-mask, 1 for --hpix)")
+                    help="sub-samples per pixel side (default: 4 for --y6-mask, 1 otherwise)")
     ap.add_argument("--min-coverage", type=float, default=0.25, help="keep cutouts observing at least this fraction")
     ap.add_argument("--seed", type=int, default=0, help="seed for the train/val/test assignment")
     ap.add_argument("--overwrite", action="store_true", help="replace an existing bank")
@@ -152,6 +162,22 @@ def main(argv=None) -> None:
         meta = {"source": f"DES Y6 joint footprint mask ({path.name}, {DES_Y6_JOINT_MASK_URL})",
                 "nside": fp.nside_sparse, "order": "nested", "file_bytes": path.stat().st_size}
         title = "DES Y6 joint mask"
+    elif args.y6_bao_mask:
+        path = Path(args.y6_bao_mask)
+        if not path.is_file():
+            if not args.download:
+                raise SystemExit(f"{path} not found; pass --download to fetch it ({DES_Y6_BAO_MASK_URL})")
+            download(DES_Y6_BAO_MASK_URL, path)
+        fp = HealpixFootprint.from_fits(path, min_frac=args.min_frac)
+        area = fp.area_deg2
+        print(f"footprint: {path.name}, NSIDE {fp.nside} {fp.order}, {fp.pixels.size:,} pixels, {area:,.0f} deg²")
+        if not 3000 <= area <= 7000:
+            raise SystemExit(f"area {area:,.0f} deg² is not DES-like (~4000); wrong file or --min-frac?")
+        supersample = args.supersample or 1
+        meta = {"source": f"DES Y6 BAO mask ({path.name}, {DES_Y6_BAO_MASK_URL})", "nside": fp.nside,
+                "order": fp.order, "min_frac": args.min_frac, "n_footprint_pixels": int(fp.pixels.size),
+                "footprint_sha256": hashlib.sha256(fp.pixels.tobytes()).hexdigest(), "area_deg2": round(area, 1)}
+        title = "DES Y6 BAO mask"
     else:
         hpix = Path(args.hpix)
         if not hpix.is_file():

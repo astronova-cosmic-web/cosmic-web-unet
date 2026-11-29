@@ -34,8 +34,8 @@ import numpy as np
 
 from .splits import SPLITS
 
-__all__ = ["BankMaskSpec", "DES_Y6_JOINT_MASK_URL", "HealSparseFootprint", "HealpixFootprint", "MaskBank",
-           "assign_mask_splits", "build_mask_bank", "cutout_mask",
+__all__ = ["BankMaskSpec", "DES_Y6_BAO_MASK_URL", "DES_Y6_JOINT_MASK_URL", "HealSparseFootprint", "HealpixFootprint",
+           "MaskBank", "assign_mask_splits", "build_mask_bank", "cutout_mask",
            "gnomonic_lonlat", "load_mask_bank", "save_mask_bank", "tile_centres"]
 
 BANK_VERSION = 1
@@ -154,7 +154,40 @@ class HealpixFootprint:
         _, lat = self.lonlat()
         return float(lat.min()), float(lat.max())
 
+    @classmethod
+    def from_fits(cls, path: str | Path, min_frac: float = 0.0) -> HealpixFootprint:
+        """Footprint from a FITS table of HEALPix pixels, like the DES Y6 BAO mask.
 
+        The table needs one ``HPIX*`` column and ``NSIDE`` and ``NEST`` (or
+        ``ORDERING``) header keywords. If it has a ``FRAC*`` column (fraction of
+        the pixel observed), pixels with ``frac < min_frac`` are dropped.
+        """
+        from astropy.io import fits
+
+        with fits.open(path, memmap=False) as hdul:
+            hdu = next((h for h in hdul if isinstance(h, fits.BinTableHDU)), None)
+            if hdu is None:
+                raise ValueError(f"{path}: no binary table")
+            hdr, data = hdu.header, hdu.data
+            names = [n.upper() for n in data.names]
+            pix_col = next((n for n in names if n.startswith("HPIX")), None)
+            if pix_col is None or "NSIDE" not in hdr:
+                raise ValueError(f"{path}: need an HPIX* column and an NSIDE keyword (columns: {names})")
+            if "NEST" in hdr:
+                order = "nested" if hdr["NEST"] else "ring"
+            elif "ORDERING" in hdr:
+                order = "nested" if str(hdr["ORDERING"]).upper().startswith("NEST") else "ring"
+            else:
+                raise ValueError(f"{path}: no NEST or ORDERING keyword, pixel ordering unknown")
+            pixels = np.asarray(data[pix_col], dtype=np.int64)
+            frac_col = next((n for n in names if n.startswith("FRAC")), None)
+            if frac_col is not None and min_frac > 0:
+                pixels = pixels[np.asarray(data[frac_col]) >= min_frac]
+        return cls(pixels, int(hdr["NSIDE"]), order=order)
+
+
+DES_Y6_BAO_MASK_URL = ("https://desdr-server.ncsa.illinois.edu/despublic/y6a2_files/y6_bao/Data/Mask/"
+                       "DESY6BAO_mask.fits.gz")
 DES_Y6_JOINT_MASK_URL = ("https://desdr-server.ncsa.illinois.edu/despublic/y6a2_files/y6_psf/final_version/"
                          "jointmask_DESY6_2024-06-04.hsp")
 

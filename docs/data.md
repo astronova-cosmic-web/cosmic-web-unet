@@ -82,23 +82,30 @@ too quiet; results from before that change are not comparable.
 
 The noise and mask levels are **survey-based defaults until agreed with the advisor (task 0.4).**
 
-**DES survey masks (`mask=des`).** Real survey geometry, built from the official **DES Y6 joint
-footprint mask** (`jointmask_DESY6_2024-06-04.hsp`, 696 MB): the area used by all DES Y6 cosmology
-analyses (weak lensing and large-scale structure, 4031 deg²), as a boolean HealSparse map at
-NSIDE 131072 (≈ 1.6″ pixels). It includes the survey edges and the holes around bright stars, large
-galaxies and other foregrounds, so the masks have both large-scale geometry and small holes.
-Build the bank once with `notebooks/des_masks.ipynb`, or:
+**DES survey masks (`mask=des`).** Real survey geometry, cut from an official DES Y6 footprint
+mask. There are two sources; build the bank once with `notebooks/des_masks.ipynb` (`SOURCE`), or:
 
-```bash
-pip install astropy-healpix healsparse
-python scripts/build_des_mask_bank.py --config configs/data.yaml --level des     --y6-mask /content/drive/MyDrive/Astronova/Research/DataSet/external/jointmask_DESY6_2024-06-04.hsp --download
-```
+- **Y6 BAO mask (default):** `DESY6BAO_mask.fits.gz`, 71 MB, the large-scale-structure footprint of the
+  DES Y6 BAO analysis. It lists NSIDE 4096 RING pixels (≈ 0.86′) with their observed fraction
+  `FRAC_DET_GRIZ`, after foreground masking. It has the survey edges and the larger holes; holes
+  smaller than ~1′ are not resolved.
+
+  ```bash
+  python scripts/build_des_mask_bank.py --config configs/data.yaml --level des     --y6-bao-mask /content/drive/MyDrive/Astronova/Research/DataSet/external/DESY6BAO_mask.fits.gz --download
+  ```
+
+- **Y6 joint mask:** `jointmask_DESY6_2024-06-04.hsp`, 696 MB, the area of all DES Y6 cosmology analyses
+  (4031 deg²) as a boolean HealSparse map at NSIDE 131072 (≈ 1.6″) with every bright-star hole.
+  **The DES server streams at ~100 KB/s and drops connections after about an hour, and it cannot resume
+  a download** (a request that starts deep in the file stalls), so the file usually cannot be
+  downloaded. Use it if you get a copy another way (`--y6-mask <file>.hsp`, needs `healsparse`).
 
 - **Cutouts:** the footprint's declination band is tiled with non-overlapping 3.5° gnomonic
-  squares (512², the map geometry). Each map pixel is sampled at 4 × 4 points (≈ 6″ apart) and is
-  observed if at least half are inside the footprint, so holes down to ≈ 0.3′ survive. Tiles observing
+  squares (512², the map geometry). Each map pixel (0.41′) is observed if its centre is inside the
+  footprint; with the joint mask it is sampled at 4 × 4 points (≈ 6″ apart) and observed if at least
+  half are inside, so holes down to ≈ 0.3′ survive. Tiles observing
   ≥ 25% of their area (`--min-coverage`) are kept: interior fields and survey edges.
-- **Memory:** the mask unpacks to ≈ 3.5 GB, so it is read one NSIDE-32 coverage pixel (≈ 1.8°) at a
+- **Memory:** the joint mask unpacks to ≈ 3.5 GB, so it is read one NSIDE-32 coverage pixel (≈ 1.8°) at a
   time; building needs well under 2 GB of RAM.
 - **Splits:** each cutout is assigned to train / val / test (the dataset's `split_fractions`),
   stratified by coverage, and a dataset only draws masks of its own split, so val/test masks are
@@ -108,7 +115,7 @@ python scripts/build_des_mask_bank.py --config configs/data.yaml --level des    
   `des_interior: {bank: <same file>, min_coverage: 0.85}`.
 - **Alternative source:** `--hpix <file>.npy` takes a list of NSIDE 4096 NESTED pixels, e.g. the DES
   DR2 riz coverage from NOIRLab (`--query`, needs `astro-datalab`). That is the imaging footprint at
-  ≈ 0.86′, without the cosmology foreground masks, so prefer the Y6 mask.
+  ≈ 0.86′, without the cosmology foreground masks, so prefer a Y6 mask.
 - **QA:** the script saves a figure next to the bank (tiles by split and example masks).
 
 **Reproducibility.** Noise and masks are seeded by `observation.seed` and the map's file name,

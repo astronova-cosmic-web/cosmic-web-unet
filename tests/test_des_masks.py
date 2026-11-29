@@ -144,6 +144,37 @@ def test_healpix_footprint_matches_a_disc():
     assert -31.1 < lo < -30.9 and -29.1 < hi < -28.9
 
 
+def test_healpix_footprint_from_a_fits_table_like_the_y6_bao_mask(tmp_path):
+    """A RING-ordered FITS pixel table (HPIX_4096, FRAC_DET_GRIZ, NSIDE, NEST=0), as in DESY6BAO_mask.fits.gz."""
+    pytest.importorskip("astropy_healpix")
+    import astropy.units as u
+    from astropy.io import fits
+    from astropy_healpix import HEALPix
+
+    from cosmicweb.data.des_masks import HealpixFootprint
+
+    nside, r = 1024, 1.0
+    pix = HEALPix(nside, order="ring").cone_search_lonlat(60 * u.deg, -30 * u.deg, r * u.deg)
+    frac = np.where(np.arange(pix.size) % 4 == 0, 0.3, 1.0)  # a quarter of the pixels partly observed
+    table = fits.BinTableHDU.from_columns([fits.Column("HPIX_4096", "K", array=pix),
+                                           fits.Column("FRAC_DET_GRIZ", "D", array=frac)])
+    table.header["NSIDE"], table.header["NEST"] = nside, 0
+    path = tmp_path / "bao_mask.fits.gz"
+    fits.HDUList([fits.PrimaryHDU(), table]).writeto(path)
+
+    fp = HealpixFootprint.from_fits(path)
+    assert fp.order == "ring" and fp.nside == nside and fp.pixels.size == pix.size
+    assert fp(np.array([60.0]), np.array([-30.0]))[0] and not fp(np.array([60.0]), np.array([-25.0]))[0]
+    lo, hi = fp.lat_range()
+    assert -31.1 < lo < -30.9 and -29.1 < hi < -28.9  # read as NESTED it would land all over the sky
+    assert HealpixFootprint.from_fits(path, min_frac=0.5).pixels.size == np.sum(frac >= 0.5)
+
+    del table.header["NEST"]
+    fits.HDUList([fits.PrimaryHDU(), table]).writeto(tmp_path / "no_order.fits")
+    with pytest.raises(ValueError, match="ordering"):
+        HealpixFootprint.from_fits(tmp_path / "no_order.fits")
+
+
 @pytest.fixture
 def hsp_disc(tmp_path):
     """A bit-packed boolean HealSparse file like the DES Y6 joint mask (at NSIDE 16384):
