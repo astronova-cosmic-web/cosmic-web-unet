@@ -172,9 +172,9 @@ def write_phase1_report(
         for n in noise_names
     )
 
-    md = f"""# Phase 1 Report: Dataset (`{fp[:16]}`)
+    md = f"""# Phase 1 Report: Dataset `{root.name}` (`{fp[:16]}`)
 
-Milestone summary generated from `dataset.json` (`src/cosmicweb/data/`).
+Milestone summary generated from `dataset.json` (`src/cosmicweb/data/`) by `write_phase1_report`.
 
 ## Build Summary
 
@@ -188,7 +188,10 @@ Milestone summary generated from `dataset.json` (`src/cosmicweb/data/`).
 | Skipped maps | `{len(meta.get("failed_maps", {}))}` |
 | Leakage check | `{meta["leakage_check"]}` |
 
-## Observation Levels
+## Observation Levels (Pending Advisor Sign-Off, #4)
+
+Noise and masks are generated on the fly from the stored clean κ maps, so changing these levels
+does not require rebuilding the dataset.
 
 | Noise level | `n_gal` [arcmin⁻²] | `σ_pix` |
 |---|---|---|
@@ -201,7 +204,7 @@ Milestone summary generated from `dataset.json` (`src/cosmicweb/data/`).
 
 {qa_sections}
 
-### 3×3 Condition Grid
+### Noise × Mask Grid ({len(noise_names)} × {len(mask_names)})
 ![QA {split} condition grid](figures/qa_grid_{split}.png)
 """
     readme = out / "README.md"
