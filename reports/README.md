@@ -13,3 +13,8 @@ To keep the repository fast and clean while making results easy for the team to 
 | Key milestone summaries & QA figures | `reports/` (this folder, in GitHub) | Renders inline on GitHub for team & advisor review |
 
 > Keep `.ipynb` notebooks in Git free of heavy embedded image outputs to avoid large diffs and merge conflicts.
+
+## Reports
+
+- [`phase1/`](phase1/README.md): dataset v1 build summary and observation QA.
+- [`des_masks/`](des_masks/README.md): DES Y6 survey mask banks (`mask=des`, `mask=des_joint`) and how the two masks compare.

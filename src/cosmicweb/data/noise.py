@@ -19,14 +19,17 @@ def pixel_area_arcmin2(map_size_deg: float, n_pixels: int) -> float:
 def pixel_noise_sigma(sigma_e: float, n_gal: float, pixel_area: float) -> float:
     """Per-component shear noise standard deviation in one pixel.
 
-    σ_pix = σ_e / sqrt(2 · n_gal · A_pix)
+    σ_pix = σ_e / sqrt(n_gal · A_pix)
 
-    ``sigma_e`` is the *total* intrinsic ellipticity dispersion, so each component
-    has σ_e/√2. ``n_gal`` is in galaxies/arcmin² and ``pixel_area`` in arcmin².
+    ``sigma_e`` is the intrinsic ellipticity dispersion *per component*, the
+    convention of DES and LSST (σ_e² = ½⟨e₁² + e₂²⟩; Heymans et al. 2012,
+    Chang et al. 2013, Gatti et al. 2021, Yamamoto et al. 2025), so the mean
+    shear of N galaxies has σ_e/√N per component. ``n_gal`` is the effective
+    number density in galaxies/arcmin² and ``pixel_area`` is in arcmin².
     """
     if sigma_e < 0 or n_gal <= 0 or pixel_area <= 0:
         raise ValueError("need sigma_e >= 0, n_gal > 0 and pixel_area > 0")
-    return sigma_e / math.sqrt(2.0 * n_gal * pixel_area)
+    return sigma_e / math.sqrt(n_gal * pixel_area)
 
 
 def add_shape_noise(gamma: np.ndarray, sigma_pix: float, rng: np.random.Generator) -> np.ndarray:

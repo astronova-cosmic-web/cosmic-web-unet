@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .des_masks import BankMaskSpec
 from .forward_model import kappa_to_shear
 
 __all__ = ["plot_examples", "plot_condition_grid", "write_phase1_report"]
@@ -102,6 +103,12 @@ def plot_condition_grid(
     return fig
 
 
+def _n_gal(level) -> str:
+    """The n_gal cell of the report's noise table (a level may set sigma_pix directly instead)."""
+    n_gal = level.get("n_gal") if isinstance(level, dict) else getattr(level, "n_gal", None)
+    return f"`{n_gal:g}`" if n_gal is not None else "— (fixed σ_pix)"
+
+
 def write_phase1_report(
     dataset_root: str | Path,
     report_dir: str | Path,
@@ -130,7 +137,9 @@ def write_phase1_report(
     redshifts = ", ".join(str(z) for z in meta["build"]["redshifts"])
 
     noise_names = tuple(observation.noise_levels)
-    mask_names = tuple(observation.mask_levels)
+    # bank levels are shown only once their bank file has been built
+    mask_names = tuple(m for m, spec in observation.mask_levels.items()
+                       if not isinstance(spec, BankMaskSpec) or spec.bank.is_file())
     map_name = None
     for noise in noise_names:
         ds = ShearMapDataset(root, split, observation, noise, mask, mode="full")
@@ -151,19 +160,21 @@ def write_phase1_report(
     plt.close(grid_fig)
 
     noise_rows = "\n".join(
-        f"| `{n}` | `{observation.noise_levels[n]}` | `{observation.sigma_pix(n, area):.4f}` |"
+        f"| `{n}` | {_n_gal(observation.noise_levels[n])} | `{observation.sigma_pix(n, area):.4f}` |"
         for n in noise_names
     )
-    mask_summary = ", ".join(f"`{m}` (`{observation.mask(m).fraction:.0%}`)" for m in mask_names)
+    mask_summary = ", ".join(f"`{m}` (mask bank `{observation.mask(m).bank.name}`)"
+                             if isinstance(observation.mask(m), BankMaskSpec)
+                             else f"`{m}` (`{observation.mask(m).fraction:.0%}`)" for m in mask_names)
     qa_sections = "\n\n".join(
         f"### `{n}` Noise (`σ_pix = {observation.sigma_pix(n, area):.3f}`)\n"
         f"![QA {split} {n} noise {mask} mask](figures/qa_{split}_{n}_{mask}.png)"
         for n in noise_names
     )
 
-    md = f"""# Phase 1 Report: Dataset (`{fp[:16]}`)
+    md = f"""# Phase 1 Report: Dataset `{root.name}` (`{fp[:16]}`)
 
-Milestone summary generated from `dataset.json` (`src/cosmicweb/data/`).
+Milestone summary generated from `dataset.json` (`src/cosmicweb/data/`) by `write_phase1_report`.
 
 ## Build Summary
 
@@ -177,20 +188,23 @@ Milestone summary generated from `dataset.json` (`src/cosmicweb/data/`).
 | Skipped maps | `{len(meta.get("failed_maps", {}))}` |
 | Leakage check | `{meta["leakage_check"]}` |
 
-## Observation Levels
+## Observation Levels (Pending Advisor Sign-Off, #4)
+
+Noise and masks are generated on the fly from the stored clean κ maps, so changing these levels
+does not require rebuilding the dataset.
 
 | Noise level | `n_gal` [arcmin⁻²] | `σ_pix` |
 |---|---|---|
 {noise_rows}
 
 * Mask levels: {mask_summary}.
-* `σ_e = {observation.sigma_e}` (`σ_pix = σ_e / √(2 n_gal A_pix)`).
+* `σ_e = {observation.sigma_e}` per component (`σ_pix = σ_e / √(n_gal A_pix)`).
 
 ## Visual QA (`{map_name}`, `{split}` split, `mask={mask}`)
 
 {qa_sections}
 
-### 3×3 Condition Grid
+### Noise × Mask Grid ({len(noise_names)} × {len(mask_names)})
 ![QA {split} condition grid](figures/qa_grid_{split}.png)
 """
     readme = out / "README.md"

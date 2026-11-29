@@ -14,6 +14,7 @@ from typing import Any
 
 import yaml
 
+from .des_masks import BankMaskSpec
 from .masks import MaskSpec
 from .noise import pixel_noise_sigma
 from .splits import SPLITS
@@ -61,11 +62,11 @@ class ObservationConfig:
     """How a clean κ map becomes a noisy, masked shear observation."""
 
     seed: int = 1234  # noise/mask seed; keep fixed so val/test inputs never change
-    sigma_e: float = 0.28  # total intrinsic ellipticity dispersion (per component: /√2)
+    sigma_e: float = 0.26  # intrinsic ellipticity dispersion PER COMPONENT (DES Y3 0.261, LSST 0.26)
     scale: float = 10.0  # multiplies shear and κ so values are O(1) for the network
     zero_mean_target: bool = True  # subtract the full-map κ mean (shear cannot measure it)
     noise_levels: dict[str, dict[str, float]] = field(default_factory=lambda: {"none": {"sigma_pix": 0.0}})
-    mask_levels: dict[str, MaskSpec] = field(default_factory=lambda: {"none": MaskSpec()})
+    mask_levels: dict[str, MaskSpec | BankMaskSpec] = field(default_factory=lambda: {"none": MaskSpec()})
 
     def __post_init__(self) -> None:
         for name, level in self.noise_levels.items():
@@ -84,7 +85,7 @@ class ObservationConfig:
             return float(level["sigma_pix"])
         return pixel_noise_sigma(self.sigma_e, float(level["n_gal"]), pixel_area)
 
-    def mask(self, mask: str) -> MaskSpec:
+    def mask(self, mask: str) -> MaskSpec | BankMaskSpec:
         try:
             return self.mask_levels[mask]
         except KeyError:
@@ -97,6 +98,15 @@ class DataConfig:
     build: BuildConfig
     observation: ObservationConfig
     path: Path | None = None
+
+
+def _mask_level(v: dict, where: str, root: Path) -> MaskSpec | BankMaskSpec:
+    """A synthetic mask level, or a mask bank level (``bank:`` path, relative to ``dataset_root``)."""
+    if isinstance(v, dict) and "bank" in v:
+        v = _take(v, {"bank", "min_coverage", "max_coverage"}, where)
+        return BankMaskSpec(**{**v, "bank": _path(v["bank"], root)})
+    v = _take(v, {"fraction", "edge_px", "gap_height_px", "star_radius_px"}, where)
+    return MaskSpec(**{k: tuple(x) if isinstance(x, list) else x for k, x in v.items()})
 
 
 def load_config(path: str | Path, dataset_root: str | Path | None = None) -> DataConfig:
@@ -124,8 +134,5 @@ def load_config(path: str | Path, dataset_root: str | Path | None = None) -> Dat
                                                                          f"noise level {k}").items()}
                              for k, v in o["noise_levels"].items()}
     if "mask_levels" in o:
-        fields = {"fraction", "edge_px", "gap_height_px", "star_radius_px"}
-        o["mask_levels"] = {str(k): MaskSpec(**{kk: tuple(vv) if isinstance(vv, list) else vv
-                                                for kk, vv in _take(v, fields, f"mask level {k}").items()})
-                            for k, v in o["mask_levels"].items()}
+        o["mask_levels"] = {str(k): _mask_level(v, f"mask level {k}", root) for k, v in o["mask_levels"].items()}
     return DataConfig(dataset_root=root, build=build, observation=ObservationConfig(**o), path=path)

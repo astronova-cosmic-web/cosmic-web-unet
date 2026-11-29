@@ -1,6 +1,6 @@
-# Phase 1 Report: Dataset v1 (`dataset_v1`)
+# Phase 1 Report: Dataset `dataset_v1` (`aab7c9e55802405d`)
 
-Milestone summary for the Phase 1 MassiveNuS data pipeline (`src/cosmicweb/data/`).
+Milestone summary generated from `dataset.json` (`src/cosmicweb/data/`) by `write_phase1_report`.
 
 ## Build Summary
 
@@ -8,34 +8,40 @@ Milestone summary for the Phase 1 MassiveNuS data pipeline (`src/cosmicweb/data/
 |---|---|
 | Source archive | `convergence_gal_mnv0.00000_om0.30000_As2.1000.tar` |
 | Fingerprint | `aab7c9e55802405d` (`aab7c9e55802405d61cc231a5968d18fb2ff8fe7d11eaebb0630040c62fcdd51`) |
-| Redshift | `z = 0.5` |
-| Map geometry | `512 × 512`, `3.5° × 3.5°`, `pixel_area_arcmin2 = 0.1682` |
+| Redshifts | `0.5` |
+| Map geometry | `512 × 512`, `3.5°`, `pixel_area_arcmin2 = 0.1682` |
 | Splits (by line of sight) | `7,000` train / `1,500` val / `1,500` test (`10,000` total) |
-| Skipped / non-finite maps | `0` failed, `0` non-finite pixels |
-| Leakage check | Passed (`0` overlapping realizations across splits, `10,000` unique `sha1` hashes) |
-| Stored on Drive | `Astronova/Research/DataSet/generated_data/dataset_v1` |
+| Skipped maps | `0` |
+| Leakage check | `passed` |
 
-## Placeholder Observation Levels (Pending Advisor Sign-Off, `#4`)
+## Observation Levels (Pending Advisor Sign-Off, #4)
 
-Noise and masks are generated on the fly from `dataset_v1`, so finalizing these values does not require rebuilding the stored `.npy` files.
+Noise and masks are generated on the fly from the stored clean κ maps, so changing these levels
+does not require rebuilding the dataset.
 
 | Noise level | `n_gal` [arcmin⁻²] | `σ_pix` |
 |---|---|---|
-| `low` | `30` | `0.0881` |
-| `mid` | `15` | `0.1246` |
-| `high` | `6` | `0.1971` |
+| `none` | — (fixed σ_pix) | `0.0000` |
+| `low` | `30` | `0.1157` |
+| `mid` | `15` | `0.1637` |
+| `high` | `5.59` | `0.2681` |
 
-* Mask levels: `low` (`5%`), `mid` (`15%`), `high` (`30%`).
-* `σ_e = 0.28` is currently treated as total ellipticity dispersion (`σ_pix = σ_e / √(2 n_gal A_pix)`).
+* Mask levels: `none` (`0%`), `low` (`5%`), `mid` (`15%`), `high` (`30%`), `des` (mask bank `des_y6_v1.npz`), `des_joint` (mask bank `des_y6_joint_v1.npz`).
+* `σ_e = 0.26` per component (`σ_pix = σ_e / √(n_gal A_pix)`).
 
 ## Visual QA (`WLconv_z0.50_0004r.fits`, `val` split, `mask=mid`)
 
-### Low Noise (`σ_pix = 0.088`)
+### `none` Noise (`σ_pix = 0.000`)
+![QA val none noise mid mask](figures/qa_val_none_mid.png)
+
+### `low` Noise (`σ_pix = 0.116`)
 ![QA val low noise mid mask](figures/qa_val_low_mid.png)
 
-### Mid Noise (`σ_pix = 0.125`)
+### `mid` Noise (`σ_pix = 0.164`)
 ![QA val mid noise mid mask](figures/qa_val_mid_mid.png)
 
-### High Noise (`σ_pix = 0.197`)
+### `high` Noise (`σ_pix = 0.268`)
 ![QA val high noise mid mask](figures/qa_val_high_mid.png)
 
+### Noise × Mask Grid (4 × 6)
+![QA val condition grid](figures/qa_grid_val.png)
