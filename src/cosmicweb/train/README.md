@@ -1,6 +1,6 @@
 # train
 
-Training loop, checkpointing and logging.
+Training loop, checkpointing, logging and evaluation of trained runs.
 
 ```bash
 python scripts/train.py --config configs/baseline.yaml --set train.seed=1 --set data.noise=low
@@ -33,6 +33,31 @@ There is one YAML file per experiment (for example `configs/baseline.yaml`). Eve
   checkpoints/last.pt  model, optimizer, scheduler and AMP state, for resuming
   checkpoints/best.pt  weights with the lowest val loss, for evaluation (cosmicweb.train.load_model)
 ```
+
+## Evaluation
+
+```bash
+python scripts/evaluate.py --runs runs/baseline_high-mid_seed0 runs/baseline_high-mid_seed1 runs/baseline_high-mid_seed2     --report reports/eval/baseline_high-mid
+```
+
+On Colab, use `notebooks/evaluate.ipynb`. `evaluate_run` loads `best.pt` and predicts every **full map** (512²) of the
+validation split. It scores the predictions with `cosmicweb.metrics`: RMSE (all pixels, observed pixels, masked pixels),
+SSIM, the power-spectrum ratio, the cross-correlation r(ℓ), and peak and minimum counts. A Kaiser–Squires map from the
+same noisy, masked shear (Gaussian σ = 2′) is scored alongside it as a reference, and so is a blank map (κ = 0),
+which a model must beat to have learned anything (`r2` = 1 − MSE/⟨κ²⟩, the fraction of the κ variance recovered). Every metric setting depends only on
+the true maps, so all runs evaluated on a split are scored identically, and the settings are saved with the results.
+Evaluation refuses a dataset whose fingerprint differs from the run's.
+
+```
+<run>/eval/<split>_<noise>-<mask>_<checkpoint>/
+  summary.json   headline numbers (model and KS), checkpoint epoch, dataset fingerprint, code version, metric settings
+  arrays.npz     per-map RMSE/SSIM, mean spectra, r(ℓ), peak/minimum counts, example maps
+```
+
+`summarize_runs` compares several evaluations of the same maps (for example the three seeds). It writes `summary.md`
+(each run, mean ± std across runs, and KS), `summary.json`, `spectra.png`, `peaks.png` and `examples.png`.
+`noise=` and `mask=` score a model under other conditions than it was trained for (task 3.4). Use the test split only
+for the final held-out evaluation (#23).
 
 ## Reproducibility
 
