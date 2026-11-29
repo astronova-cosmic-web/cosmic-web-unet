@@ -1,52 +1,87 @@
-# DES survey mask bank (`mask=des`, task 1.4, #8)
+# DES survey mask banks (`mask=des`, `mask=des_joint`, task 1.4, #8)
 
-QA for the bank of real DES survey masks used by the `des` mask level (`configs/data.yaml`).
-Built with `scripts/build_des_mask_bank.py --y6-bao-mask` (also `notebooks/des_masks.ipynb`) on 2026-11-29.
+QA for the two banks of real DES survey masks used by the `des` and `des_joint` mask levels
+(`configs/data.yaml`). Both were built with `scripts/build_des_mask_bank.py` (also
+`notebooks/des_masks.ipynb`) on 2026-11-29.
 
-## Source
+| Level | Source | Bank file |
+|---|---|---|
+| `des` | DES Y6 BAO mask, NSIDE 4096 (≈ 0.86′) | `generated_data/des_masks/des_y6_v1.npz` |
+| `des_joint` | DES Y6 joint mask, NSIDE 131072 (≈ 1.6″) | `generated_data/des_masks/des_y6_joint_v1.npz` |
 
-| Property | Value |
+Bank files live under `DATASET_ROOT` (on Drive), not in Git.
+
+## Sources
+
+| Property | Y6 BAO mask (`des`) | Y6 joint mask (`des_joint`) |
+|---|---|---|
+| File | `DESY6BAO_mask.fits.gz`, 71 MB (`y6a2_files/y6_bao/Data/Mask/`) | `jointmask_DESY6_2024-06-04.hsp`, 730 MB (`y6a2_files/y6_psf/final_version/`) |
+| Format | FITS table of `HPIX_4096` (RING) and `FRAC_DET_GRIZ` | Boolean HealSparse map, 1,695 coverage pixels (NSIDE 32) |
+| Resolution | NSIDE 4096 (≈ 0.86′); map pixels are 0.41′ | NSIDE 131072 (≈ 1.6″), sampled 4 × 4 per map pixel |
+| Area | 4,325 deg² (21,107,765 pixels, all `FRAC_DET_GRIZ ≥ 0.81`) | 4,031 deg² (all Y6 cosmology analyses) |
+| Checksum | footprint SHA-256 `36351d5e…07ab42` (sorted pixel list) | file SHA-256 `d6421e6e…293b64` |
+
+**Getting the joint mask.** The DES server is slow (100–500 KB/s), drops connections after about an
+hour and cannot resume a download (a range request 10 MB into the file waited 77 s for its first
+byte), so earlier attempts failed. A Colab download on 2026-11-29, in the US night, finished; the
+file is now cached on Drive under `DataSet/external/`, so nobody needs to download it again.
+
+## Banks
+
+| Property | `des` (BAO) | `des_joint` |
+|---|---|---|
+| Cutouts | 407 | 404 |
+| Splits (train / val / test) | 285 / 61 / 61 | 283 / 60 / 61 |
+| Observed fraction (min, quartiles, max) | 0.25, 0.80 / 0.87 / 0.89, 0.93 | 0.25, 0.77 / 0.87 / 0.89, 0.93 |
+| Interior tiles (≥ 0.85 observed) | 255 | 241 |
+| Build | 50 s, 2.15 GB peak RAM (local CPU) | 16.6 min on Colab CPU (1,733 tiles checked) |
+| Bank file | 4.6 MB | 5.1 MB |
+
+Both banks use non-overlapping 3.5° gnomonic tiles (512²), keep tiles that are ≥ 25% observed and
+split them by coverage, so val/test masks are never seen in training. The tile grids differ because
+each starts from its own footprint's declination range. No tile is fully observed in either bank.
+
+## The two masks on the same sky
+
+To compare like with like, the BAO mask was cut at the 404 tile centres of the joint bank:
+
+| At the same tile centres | Value |
 |---|---|
-| Footprint | DES Y6 BAO mask, `DESY6BAO_mask.fits.gz` (DES Y6 public release, `y6a2_files/y6_bao/Data/Mask/`) |
-| File | 71 MB; FITS table of `HPIX_4096` (RING) and `FRAC_DET_GRIZ` |
-| Resolution | NSIDE 4096 (≈ 0.86′ pixels); map pixels are 0.41′ |
-| Footprint pixels | 21,107,765, all with `FRAC_DET_GRIZ ≥ 0.81` (the file is already cut) |
-| Area | 4,325 deg² |
-| Footprint SHA-256 | `36351d5ed901d60592d2e8063dc91376642c0a4c3610fa6d197ddcb25807ab42` (sorted pixel list) |
+| Observed fraction, correlation between the masks | 0.977 (mean absolute difference 0.02) |
+| Pixels on which the masks agree | median 93.6%, 5th percentile 86.6% |
+| Masked only by the joint mask | median 3.5% of a tile |
+| Masked only by the BAO mask | median 2.7% of a tile |
+| Masked area, interior tiles | 11.3% joint, 10.9% BAO (median) |
+| Separate holes per interior tile | 3,429 joint, 1,211 BAO (median) |
+| Holes of 1–4 px (≤ 0.8′) per interior tile | 2,557 joint, 343 BAO (median) |
 
-**Why not the Y6 joint mask.** The joint mask (`jointmask_DESY6_2024-06-04.hsp`, 696 MB, NSIDE 131072)
-resolves every bright-star hole, but it cannot be downloaded in practice. The DES server sends about
-100 KB/s (≈ 2 h for the file) and drops connections after about an hour. A resume can't help either:
-a range request starting 10 MB into the file waited 77 s before the first byte, so the server
-re-reads from the start. The code still accepts the joint mask (`--y6-mask`) if a copy turns up.
+They mask about the same **amount** of sky, but in different **shapes**. The joint mask has round
+bright-star holes with sharp edges, thin straight trails and thousands of pixel-scale holes. The BAO
+mask covers the same stars with blocky horizontal streaks of 0.86′ pixels and misses most holes
+smaller than ≈ 1′.
 
-## Bank
-
-| Property | Value |
-|---|---|
-| Cutouts | 407 non-overlapping 3.5° gnomonic tiles, 512², kept if ≥ 25% observed |
-| Splits | 285 train / 61 val / 61 test (stratified by coverage; no mask shared) |
-| Observed fraction | min 0.25, quartiles 0.80 / 0.87 / 0.89, max 0.93 |
-| Interior (≥ 0.85 observed) | 63% train, 64% val, 61% test |
-| Build | 50 s and 2.15 GB peak RAM (local CPU); bank file 4.6 MB |
-| Bank file | `generated_data/des_masks/des_y6_v1.npz` under `DATASET_ROOT` (not in Git) |
-
-No tile is fully observed: interior fields lose 7–15% to the Y6 foreground masks (bright stars,
-bleed trails, large galaxies) and to pixels below the coverage cut.
+![Same tiles in the BAO and joint masks](figures/des_y6_joint_vs_bao.png)
 
 ## Figures
 
-Tile centres by split, and ten masks ordered by observed fraction:
+Joint bank: tile centres by split, and ten masks ordered by observed fraction.
+
+![DES Y6 joint mask bank](figures/des_y6_joint_v1_bank.png)
+
+BAO bank: the same layout.
 
 ![DES Y6 BAO mask bank](figures/des_y6_v1_bank.png)
 
-The three most-masked interior val masks, with 64 × 64 px (26′) zooms. They show round bright-star
-holes, bleed trails and pixel-scale foreground holes:
+The three most-masked interior val masks of the BAO bank, with 64 × 64 px (26′) zooms:
 
 ![Val masks with holes](figures/des_y6_v1_val_holes.png)
 
-## Limits
+## Which level to use
 
-- Holes smaller than about 1′ are not resolved at NSIDE 4096, and the larger holes have blocky edges.
-- This is the footprint of the Y6 BAO analysis (4,325 deg²), not the joint weak-lensing and
-  large-scale-structure footprint (4,031 deg²). The two are close but not identical.
+- **`des_joint`** is the closer match to a real DES weak-lensing analysis: the joint mask is the
+  footprint of the Y6 cosmology analyses, and it keeps the small holes and their sharp edges, which
+  are what makes inpainting hard.
+- **`des`** stays as built, because the Phase 1 report and PR #38 use it. Its footprint is the Y6 BAO
+  analysis (4,325 deg²), which is close to but not the same as the joint footprint.
+- Keep each bank fixed once experiments start: rebuilding with other settings changes which masks
+  are in val/test.

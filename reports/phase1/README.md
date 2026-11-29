@@ -26,7 +26,7 @@ does not require rebuilding the dataset.
 | `mid` | `15` | `0.1637` |
 | `high` | `5.59` | `0.2681` |
 
-* Mask levels: `none` (`0%`), `low` (`5%`), `mid` (`15%`), `high` (`30%`), `des` (mask bank `des_y6_v1.npz`).
+* Mask levels: `none` (`0%`), `low` (`5%`), `mid` (`15%`), `high` (`30%`), `des` (mask bank `des_y6_v1.npz`), `des_joint` (mask bank `des_y6_joint_v1.npz`).
 * `σ_e = 0.26` per component (`σ_pix = σ_e / √(n_gal A_pix)`).
 
 ## Visual QA (`WLconv_z0.50_0004r.fits`, `val` split, `mask=mid`)
@@ -43,5 +43,5 @@ does not require rebuilding the dataset.
 ### `high` Noise (`σ_pix = 0.268`)
 ![QA val high noise mid mask](figures/qa_val_high_mid.png)
 
-### Noise × Mask Grid (4 × 5)
+### Noise × Mask Grid (4 × 6)
 ![QA val condition grid](figures/qa_grid_val.png)
