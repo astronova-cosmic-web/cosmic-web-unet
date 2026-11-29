@@ -49,24 +49,28 @@ class MapEvaluator:
         pixel_arcmin: pixel side in arcmin (3.5° / 512 = 0.41′).
         shape: (H, W) of every map.
         peak_edges: peak-height bin edges in κ (:func:`default_peak_edges`).
+        minima_edges: bin edges for local minima; default the peak edges mirrored about zero
+            (ν = −6 … 2), so deep voids are counted.
         data_range: SSIM dynamic range (see :func:`~cosmicweb.metrics.ssim`); None = per true map.
         ell_bins: ℓ bin edges (default :func:`~cosmicweb.metrics.default_ell_bins`).
         smoothing_arcmin: Gaussian σ applied before counting peaks.
     """
 
-    def __init__(self, pixel_arcmin: float, shape: tuple[int, int], peak_edges, *, data_range=None,
-                 ell_bins=None, smoothing_arcmin: float = DEFAULT_SMOOTHING_ARCMIN):
+    def __init__(self, pixel_arcmin: float, shape: tuple[int, int], peak_edges, *, minima_edges=None,
+                 data_range=None, ell_bins=None, smoothing_arcmin: float = DEFAULT_SMOOTHING_ARCMIN):
         self.pixel_arcmin = float(pixel_arcmin)
         self.shape = tuple(int(n) for n in shape)
         self.peak_edges = np.asarray(peak_edges, dtype=np.float64)
+        self.minima_edges = (-self.peak_edges[::-1] if minima_edges is None
+                             else np.asarray(minima_edges, dtype=np.float64))
         self.data_range = data_range
         self.ell_bins = default_ell_bins(self.shape, self.pixel_arcmin) if ell_bins is None else np.asarray(ell_bins)
         self.smoothing_arcmin = float(smoothing_arcmin)
-        nb = self.peak_edges.size - 1
         self._rmse: list[np.ndarray] = []
         self._ssim: list[np.ndarray] = []
         self._power = {k: 0.0 for k in ("true", "pred", "cross")}
-        self._peaks = {k: np.zeros(nb) for k in ("peaks_true", "peaks_pred", "minima_true", "minima_pred")}
+        self._peaks = {f"{kind}_{name}": np.zeros(e.size - 1) for kind, e in
+                       (("peaks", self.peak_edges), ("minima", self.minima_edges)) for name in ("true", "pred")}
         self._ell = None
         self.n_maps = 0
 
@@ -83,9 +87,9 @@ class MapEvaluator:
             s = _spectrum(a, b, self.shape, self.pixel_arcmin, self.ell_bins)
             self._power[key] = self._power[key] + s.power.sum(axis=0)
         self._ell = s.ell
-        for minima, kind in ((False, "peaks"), (True, "minima")):
+        for minima, kind, edges in ((False, "peaks", self.peak_edges), (True, "minima", self.minima_edges)):
             for name, m in (("true", t), ("pred", p)):
-                c = peak_counts(m, self.peak_edges, self.pixel_arcmin, self.smoothing_arcmin, minima=minima)
+                c = peak_counts(m, edges, self.pixel_arcmin, self.smoothing_arcmin, minima=minima)
                 self._peaks[f"{kind}_{name}"] += c.sum(axis=0)
         self.n_maps += len(p)
 
@@ -120,6 +124,7 @@ class MapEvaluator:
             "ps_ratio": ratio,
             "r_ell": r_ell,
             "peak_edges": self.peak_edges,
+            "minima_edges": self.minima_edges,
             **peaks,
             "summary": {
                 "n_maps": n,
@@ -133,15 +138,15 @@ class MapEvaluator:
         }
 
 
-def evaluate_maps(pred, true, pixel_arcmin: float, *, peak_edges=None, data_range=None, ell_bins=None,
-                  smoothing_arcmin: float = DEFAULT_SMOOTHING_ARCMIN) -> dict:
+def evaluate_maps(pred, true, pixel_arcmin: float, *, peak_edges=None, minima_edges=None, data_range=None,
+                  ell_bins=None, smoothing_arcmin: float = DEFAULT_SMOOTHING_ARCMIN) -> dict:
     """All metrics for maps that fit in memory at once (see :class:`MapEvaluator`).
 
     Peak edges default to :func:`default_peak_edges` of ``true``."""
     t = as_maps(true)
     if peak_edges is None:
         peak_edges = default_peak_edges(t, pixel_arcmin, smoothing_arcmin)
-    ev = MapEvaluator(pixel_arcmin, t.shape[-2:], peak_edges, data_range=data_range, ell_bins=ell_bins,
-                      smoothing_arcmin=smoothing_arcmin)
+    ev = MapEvaluator(pixel_arcmin, t.shape[-2:], peak_edges, minima_edges=minima_edges, data_range=data_range,
+                      ell_bins=ell_bins, smoothing_arcmin=smoothing_arcmin)
     ev.update(pred, t)
     return ev.result()

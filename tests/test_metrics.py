@@ -187,6 +187,20 @@ def test_a_smoothed_prediction_loses_small_scale_power_and_peaks():
     assert res["summary"]["rmse"] > 0 and res["summary"]["ssim"] < 1
 
 
+def test_minima_use_mirrored_bins():
+    """Minima sit below zero: the default bins (ν = −6 … 2) catch the deep ones that ν = −2 … 6 would drop."""
+    rng = np.random.default_rng(10)
+    t = 0.01 * grf(3, -2.0, rng)
+    res = evaluate_maps(t, t, PIX)
+    np.testing.assert_allclose(res["minima_edges"], -res["peak_edges"][::-1])
+    deep = res["minima_true"][res["minima_edges"][1:] <= res["peak_edges"][0]].sum()  # below ν = −2
+    assert deep > 0
+    s = smooth(t, PIX, 2.0)
+    b = peak_border(PIX, 2.0)
+    found = find_peaks(s, b, minima=True)
+    assert res["minima_true"].sum() == pytest.approx(found.sum() / len(t))  # every minimum binned
+
+
 def test_batched_updates_match_a_single_pass():
     rng = np.random.default_rng(9)
     t = 0.01 * grf(4, -2.0, rng)
