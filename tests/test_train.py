@@ -80,6 +80,17 @@ def test_baseline_config_loads():
     assert run_name(cfg) == "baseline_high-mid_seed0"
 
 
+def test_grid_config_is_the_baseline_with_a_shorter_schedule():
+    base = load_experiment(REPO / "configs" / "baseline.yaml")
+    grid = load_experiment(REPO / "configs" / "grid.yaml")
+    assert (grid["train"]["epochs"], grid["train"]["early_stopping_patience"]) == (12, 4)
+    assert grid["data"]["mask"] == "des_dr2" and run_name(grid) == "grid_high-des_dr2_seed0"
+    for cfg in (base, grid):  # everything else must stay identical, so grid runs compare with the baseline
+        cfg["train"].pop("epochs"), cfg["train"].pop("early_stopping_patience"), cfg["data"].pop("mask")
+        cfg.pop("experiment")
+    assert grid == base
+
+
 # --- training -----------------------------------------------------------------------------------
 
 def test_training_run_writes_everything(tmp_path, built):

@@ -11,7 +11,7 @@ On Colab, use `notebooks/train.ipynb`. It copies dataset v1 to local disk, write
 
 ## Configs
 
-There is one YAML file per experiment (for example `configs/baseline.yaml`). Every key has a default in `config.py`, and unknown keys are errors. `--set key.sub=value` overrides one setting. Values are read as YAML, and numbers such as `1e-4` are accepted.
+There is one YAML file per experiment: `configs/baseline.yaml` (30 epochs, the baseline seeds) and `configs/grid.yaml` (the same with 12 epochs and early stopping, for the noise × mask grid). Every key has a default in `config.py`, and unknown keys are errors. `--set key.sub=value` overrides one setting. Values are read as YAML, and numbers such as `1e-4` are accepted.
 
 | Section | What it sets |
 |---|---|
