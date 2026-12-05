@@ -2,7 +2,7 @@
 
 Default (the advisor's choice): the DES DR2 riz coverage map from the NOIRLab Astro
 Data Lab, every NSIDE 4096 NESTED pixel (≈ 0.86′) where the r, i and z images each
-cover more than half of the pixel. It holds the survey edges and imaging gaps, but
+cover more than half of the pixel. It holds the survey edges and poorly covered pixels, but
 no bright-star or foreground holes. ``--query`` downloads it to the ``--hpix``
 path if missing (``pip install astro-datalab``):
 
