@@ -82,17 +82,40 @@ too quiet; results from before that change are not comparable.
 
 The noise and mask levels are **survey-based defaults until agreed with the advisor (task 0.4).**
 
-**DES survey masks (`mask=des`).** Real survey geometry, cut from an official DES Y6 footprint
-mask. There are two sources, each with its own bank and mask level; build each bank once with
+**DES survey masks (`mask=des_dr2`).** Real survey geometry, cut from a DES footprint map. There
+are three sources, each with its own bank and mask level; build each bank once with
 `notebooks/des_masks.ipynb` (`SOURCE`), or:
 
-- **Y6 BAO mask (level `des`, default):** `DESY6BAO_mask.fits.gz`, 71 MB, the large-scale-structure footprint of the
-  DES Y6 BAO analysis. It lists NSIDE 4096 RING pixels (≈ 0.86′) with their observed fraction
-  `FRAC_DET_GRIZ`, after foreground masking. It has the survey edges and the larger holes; holes
-  smaller than ~1′ are not resolved.
+- **DES DR2 coverage (level `des_dr2`, default):** the advisor's choice (Dec 2026). The NOIRLab Astro
+  Data Lab table `des_dr2.coverage` has one row per NSIDE 4096 NESTED pixel (≈ 0.86′) with the fraction
+  of it each band's images cover; the footprint is the pixels with `frac_det_r`, `frac_det_i` and
+  `frac_det_z` all above 0.5: 5,099 deg², 429 masks (353 interior). `--query` downloads the passing
+  rows in 48 index ranges (24.6 M rows, about 4 min; anonymous login, needs `pip install astro-datalab`)
+  and caches their `hpix_4096` values as `.npy` (197 MB). It is the imaging footprint only:
+  survey edges and pixels with too little r, i or z coverage, but **no bright-star or foreground holes**.
+  **Its pixel numbers are rounded.** `hpix_4096` is declared `BIGINT`, but the values went through
+  float32 when the table was loaded: above 2²⁴ they are rounded to a multiple of 2, 4, 8 or 16 (16 for
+  most of DES, whose NESTED indices are above 2²⁷), so up to 17 neighbouring pixels share one value and
+  which row is which is lost. The row counts per value match the float32 rounding groups exactly
+  (checked on the server). `HealpixFootprint.from_dr2_coverage` maps each value back to the pixels that
+  round to it and keeps the whole group when at least half of them have a passing row, then drops
+  isolated 3.4′ cells (a group can straddle a jump of the NESTED order and land half of itself far
+  away, even in the north; 0.02% of the area). The footprint is therefore right at **≈ 3.4′**
+  (NSIDE 1024), not 0.86′. Using the values as pixel numbers keeps 1 pixel in 12 (419 deg²); dividing
+  them by 16 (the prototype's fix) gets the resolution right but puts half of each group in the wrong cell.
 
   ```bash
-  python scripts/build_des_mask_bank.py --config configs/data.yaml --level des     --y6-bao-mask /content/drive/MyDrive/Astronova/Research/DataSet/external/DESY6BAO_mask.fits.gz --download
+  python scripts/build_des_mask_bank.py --config configs/data.yaml --level des_dr2 --dr2-coverage /content/drive/MyDrive/Astronova/Research/DataSet/external/des_dr2_coverage_riz.npy --query
+  ```
+
+- **Y6 BAO mask (level `des`):** `DESY6BAO_mask.fits.gz`, 71 MB, the footprint of the DES Y6 BAO
+  analysis. It lists NSIDE 4096 RING pixels (≈ 0.86′) with their observed fraction
+  `FRAC_DET_GRIZ`, after foreground masking. It has the survey edges and the larger holes; holes
+  smaller than ~1′ are not resolved. Its depth cut and foreground masking were chosen for the BAO
+  galaxy sample, so it is not the default; it stays because the Phase 1 report and PR #38 use it.
+
+  ```bash
+  python scripts/build_des_mask_bank.py --config configs/data.yaml --level des --y6-bao-mask /content/drive/MyDrive/Astronova/Research/DataSet/external/DESY6BAO_mask.fits.gz --download
   ```
 
 - **Y6 joint mask (level `des_joint`):** `jointmask_DESY6_2024-06-04.hsp`, 730 MB, the area of all DES Y6
@@ -107,7 +130,8 @@ mask. There are two sources, each with its own bank and mask level; build each b
   ```
 
 - **Cutouts:** the footprint's declination band is tiled with non-overlapping 3.5° gnomonic
-  squares (512², the map geometry). Each map pixel (0.41′) is observed if its centre is inside the
+  squares (512², the map geometry), so a bank holds **every** usable tile of the footprint, not a
+  sample of it. Each map pixel (0.41′) is observed if its centre is inside the
   footprint; with the joint mask it is sampled at 4 × 4 points (≈ 6″ apart) and observed if at least
   half are inside, so holes down to ≈ 0.3′ survive. Tiles observing
   ≥ 25% of their area (`--min-coverage`) are kept: interior fields and survey edges.
@@ -119,9 +143,8 @@ mask. There are two sources, each with its own bank and mask level; build each b
   square from the mask stream, so it is reproducible like the synthetic masks.
 - **Sub-levels:** `min_coverage` / `max_coverage` on a level keep only part of the bank, e.g.
   `des_interior: {bank: <same file>, min_coverage: 0.85}`.
-- **Alternative source:** `--hpix <file>.npy` takes a list of NSIDE 4096 NESTED pixels, e.g. the DES
-  DR2 riz coverage from NOIRLab (`--query`, needs `astro-datalab`). That is the imaging footprint at
-  ≈ 0.86′, without the cosmology foreground masks, so prefer a Y6 mask.
+- **Other pixel lists:** `--hpix <file>.npy` takes any list of NSIDE 4096 NESTED pixels; without
+  `--query` the file must already exist.
 - **QA:** the script saves a figure next to the bank (tiles by split and example masks).
 
 **Reproducibility.** Noise and masks are seeded by `observation.seed` and the map's file name,

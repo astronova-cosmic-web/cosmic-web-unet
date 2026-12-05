@@ -144,6 +144,39 @@ def test_healpix_footprint_matches_a_disc():
     assert -31.1 < lo < -30.9 and -29.1 < hi < -28.9
 
 
+@pytest.mark.parametrize(("lon0", "lat0", "spacing"), [(10.0, 0.0, 8), (60.0, -50.0, 16)])
+def test_dr2_coverage_undoes_float32_rounded_pixel_numbers(lon0, lat0, spacing):
+    """NOIRLab's des_dr2.coverage hpix_4096 values went through float32: decode them back to the footprint."""
+    pytest.importorskip("astropy_healpix")
+    import astropy.units as u
+    from astropy_healpix import HEALPix
+
+    from cosmicweb.data.des_masks import HealpixFootprint
+
+    r = 1.0
+    hp = HEALPix(4096, order="nested")
+    pix = hp.cone_search_lonlat(lon0 * u.deg, lat0 * u.deg, r * u.deg)
+    assert np.all(np.spacing(pix.astype(np.float32)) == spacing)
+    rows = pix.astype(np.float32).astype(np.int64)  # one row per true pixel, number rounded as in the table
+    assert np.unique(rows).size < 1.2 * pix.size / spacing  # rows share values
+    # A fully observed bucket straddling base pixels 3 (north) and 4: half of it is far from the real coverage.
+    stray = np.arange(2**26 - 8, 2**26 + 9)
+    stray = stray[stray.astype(np.float32).astype(np.int64) == 2**26]
+    rows = np.concatenate([rows, np.full(stray.size, 2**26)])
+
+    naive = HealpixFootprint(rows, 4096)  # taking the values as pixel numbers loses most of the area
+    assert naive.area_deg2 < 0.2 * math.pi * r * r
+    fp = HealpixFootprint.from_dr2_coverage(rows)
+    assert fp.area_deg2 == pytest.approx(math.pi * r * r, rel=0.03)
+    # Right up to the resolution (rim cells less than half inside are dropped, ones more than half are kept)
+    assert np.isin(pix, fp.pixels).mean() > 0.95 and np.isin(fp.pixels, pix).mean() > 0.95
+    lon, lat = fp.lonlat()
+    sep = np.degrees(np.arccos(np.clip(_unit(lon, lat) @ _unit(lon0, lat0), -1, 1)))
+    assert sep.max() < r + 0.25  # no stray fragments (rim buckets may reach a few 3.4′ cells out)
+    with pytest.raises(ValueError, match="more rows than pixels"):
+        HealpixFootprint.from_dr2_coverage(np.repeat(rows, 20))
+
+
 def test_healpix_footprint_from_a_fits_table_like_the_y6_bao_mask(tmp_path):
     """A RING-ordered FITS pixel table (HPIX_4096, FRAC_DET_GRIZ, NSIDE, NEST=0), as in DESY6BAO_mask.fits.gz."""
     pytest.importorskip("astropy_healpix")

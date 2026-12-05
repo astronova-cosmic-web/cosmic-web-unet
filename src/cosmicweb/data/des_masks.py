@@ -2,12 +2,13 @@
 
 Building a bank (once, with ``scripts/build_des_mask_bank.py``):
 
-1. The footprint says where the survey can be used. The default is the official
-   DES Y6 joint footprint mask (:class:`HealSparseFootprint`): the weak-lensing
-   and large-scale-structure area of the Y6 cosmology analyses, 4031 deg², as a
-   boolean HealSparse map at NSIDE 131072 (≈ 1.6″ pixels) that includes the holes
-   around bright stars, large galaxies and other foregrounds. A plain list of
-   HEALPix pixels also works (:class:`HealpixFootprint`, e.g. DES DR2 coverage).
+1. The footprint says where the survey can be used. The default is the DES DR2
+   riz coverage from NOIRLab (:meth:`HealpixFootprint.from_dr2_coverage`, the
+   advisor's choice): the imaging footprint at ≈ 3.4′, without foreground holes.
+   The DES Y6 masks also work: the joint footprint mask (:class:`HealSparseFootprint`,
+   the Y6 cosmology area, 4031 deg², NSIDE 131072 ≈ 1.6″, with the holes around
+   bright stars, large galaxies and other foregrounds) and the BAO mask
+   (:meth:`HealpixFootprint.from_fits`).
 2. The footprint's declination band is tiled with non-overlapping square
    gnomonic (tangent-plane) cutouts, each the size of one map (3.5°, 512² px).
 3. Each map pixel is sampled at ``supersample²`` points; it is observed (1) if at
@@ -184,6 +185,53 @@ class HealpixFootprint:
             if frac_col is not None and min_frac > 0:
                 pixels = pixels[np.asarray(data[frac_col]) >= min_frac]
         return cls(pixels, int(hdr["NSIDE"]), order=order)
+
+    @classmethod
+    def from_dr2_coverage(cls, values: np.ndarray, min_frac: float = 0.5,
+                          drop_isolated: bool = True) -> HealpixFootprint:
+        """Footprint from the ``hpix_4096`` values of passing rows of NOIRLab's ``des_dr2.coverage``.
+
+        That table has one row per NSIDE 4096 NESTED pixel, but its ``hpix_4096``
+        values went through float32 on ingestion: above 2²⁴ they are rounded to a
+        multiple of 2, 4, 8 or 16 (16 for most of DES), so up to 17 neighbouring
+        pixels share one value and which row is which is lost. Each value is mapped
+        back to its *bucket* (the pixels that round to it); a bucket is observed, as a
+        whole, when at least ``min_frac`` of its pixels have a passing row. The
+        footprint keeps the true geometry at the bucket resolution (≈ NSIDE 1024,
+        3.4′, for most of DES); dividing the values by 16 instead shifts half of
+        every bucket into the wrong NSIDE 1024 pixel.
+
+        A bucket can straddle a jump of the NESTED order, so half of it lands far
+        away (even in the north); such fragments are removed with every observed
+        NSIDE 1024 cell that has no observed neighbour (``drop_isolated``; ≈ 0.02% of
+        the DES area).
+        """
+        v, n_pass = np.unique(np.asarray(values, dtype=np.int64), return_counts=True)
+        if v.size and v[-1] >= 2**28:
+            raise ValueError("values ≥ 2^28: float32 buckets would exceed ±16; not NSIDE 4096 indices?")
+        offsets = np.arange(-16, 17, dtype=np.int64)
+        keep, size = [], np.empty(v.size, dtype=np.int64)
+        for lo in range(0, v.size, 1 << 18):  # chunked: ~33 candidates per value
+            vv = v[lo:lo + (1 << 18)]
+            t = vv[:, None] + offsets
+            inb = (t >= 0) & (t.astype(np.float32).astype(np.int64) == vv[:, None])
+            cnt = inb.sum(1)
+            size[lo:lo + vv.size] = cnt
+            ok = n_pass[lo:lo + vv.size] >= min_frac * cnt
+            keep.append(t[ok][inb[ok]])
+        if np.any(n_pass > size):
+            raise ValueError("more rows than pixels for some value: not float32-rounded NSIDE 4096 indices")
+        pixels = np.concatenate(keep) if keep else np.empty(0, np.int64)
+        if drop_isolated and pixels.size:
+            from astropy_healpix import neighbours
+
+            cells = np.unique(pixels // 16)  # NSIDE 1024 parents
+            with np.errstate(invalid="ignore"):
+                nb = neighbours(cells, 1024, order="nested")  # (8, n); -1 where a cell has only 7
+            i = np.minimum(np.searchsorted(cells, nb), cells.size - 1)
+            lonely = cells[~((cells[i] == nb) & (nb >= 0)).any(0)]
+            pixels = pixels[~np.isin(pixels // 16, lonely)]
+        return cls(pixels, 4096, order="nested")
 
 
 DES_Y6_BAO_MASK_URL = ("https://desdr-server.ncsa.illinois.edu/despublic/y6a2_files/y6_bao/Data/Mask/"
