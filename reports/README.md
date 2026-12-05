@@ -17,4 +17,4 @@ To keep the repository fast and clean while making results easy for the team to 
 ## Reports
 
 - [`phase1/`](phase1/README.md): dataset v1 build summary and observation QA.
-- [`des_masks/`](des_masks/README.md): DES Y6 survey mask banks (`mask=des`, `mask=des_joint`) and how the two masks compare.
+- [`des_masks/`](des_masks/README.md): DES survey mask banks (`mask=des_dr2` from NOIRLab DR2 coverage, the default; `mask=des`, `mask=des_joint` from Y6) and how they compare.

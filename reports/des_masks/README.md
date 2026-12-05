@@ -1,17 +1,51 @@
-# DES survey mask banks (`mask=des`, `mask=des_joint`, task 1.4, #8)
+# DES survey mask banks (`mask=des_dr2`, `mask=des`, `mask=des_joint`, task 1.4, #8)
 
-QA for the two banks of real DES survey masks used by the `des` and `des_joint` mask levels
-(`configs/data.yaml`). Both were built with `scripts/build_des_mask_bank.py` (also
-`notebooks/des_masks.ipynb`) on 2026-11-29.
+QA for the three banks of real DES survey masks used by the `des_dr2`, `des` and `des_joint` mask
+levels (`configs/data.yaml`). All were built with `scripts/build_des_mask_bank.py` (also
+`notebooks/des_masks.ipynb`): the Y6 banks on 2026-11-29, the DR2 bank on 2026-12-05.
 
 | Level | Source | Bank file |
 |---|---|---|
+| `des_dr2` (default) | DES DR2 riz coverage, NOIRLab Astro Data Lab, effectively ≈ 3.4′ | `generated_data/des_masks/des_dr2_v1.npz` |
 | `des` | DES Y6 BAO mask, NSIDE 4096 (≈ 0.86′) | `generated_data/des_masks/des_y6_v1.npz` |
 | `des_joint` | DES Y6 joint mask, NSIDE 131072 (≈ 1.6″) | `generated_data/des_masks/des_y6_joint_v1.npz` |
 
 Bank files live under `DATASET_ROOT` (on Drive), not in Git.
 
-## Sources
+## DES DR2 coverage (`des_dr2`, default)
+
+The advisor's choice (2026-12-05): the Y6 BAO mask is cut for the BAO galaxy sample, so the default
+is the DES DR2 imaging footprint from NOIRLab, the same source as the prototype `getDESmask.py`.
+
+| Property | `des_dr2` |
+|---|---|
+| Query | `SELECT hpix_4096 FROM des_dr2.coverage WHERE frac_det_r > 0.5 AND frac_det_i > 0.5 AND frac_det_z > 0.5` (48 index ranges, 3.5 min) |
+| Rows | 24,604,445 passing rows (25,239,595 in the table), cached as `external/des_dr2_coverage_riz.npy`, 197 MB; sorted-rows SHA-256 `cf379c09…46ac1d8` |
+| Footprint | 24,882,589 NSIDE 4096 pixels, 5,099 deg², Dec −67.5° to +5.4° |
+| Effective resolution | ≈ 3.4′ (NSIDE 1024): see below |
+| Cutouts | 429; train / val / test 300 / 64 / 65 |
+| Observed fraction (min, quartiles, max) | 0.25, 0.97 / 0.98 / 0.99, 1.00 |
+| Interior tiles (≥ 0.85 observed) | 353 |
+| Interior tiles: masked area / holes / holes of 1–4 px (median) | 1.4% / 20 / 0 (Y6 BAO: 11.3% / 1,223 / 346) |
+| Build | 1 min local CPU (after the query); bank file 0.5 MB |
+
+**NOIRLab's pixel numbers are rounded.** The table has one row per NSIDE 4096 pixel, but
+`hpix_4096` went through float32 on ingestion: most DES values are multiples of 16, and up to 17 rows
+share each value (row counts per value equal the float32 rounding groups for 96.5% of values in a
+test range on the server, and never exceed them). Taken as pixel numbers, the 24.6 M rows give only
+2.05 M distinct pixels, 419 deg². `HealpixFootprint.from_dr2_coverage` maps each value back to its
+group of pixels, keeps a group when at least half of it has a passing row, and drops isolated 3.4′
+cells (groups that straddle a jump of the NESTED order; 0.02% of the area). The masks are therefore
+right at ≈ 3.4′ (8 map pixels), not 0.86′.
+
+**What the masks look like.** Interior DR2 tiles are almost fully observed: the coverage map has no
+bright-star or foreground holes, so it masks a median 1.4% of an interior tile, in about 20 blocky
+patches of poor coverage. It is a much milder mask than `des` or
+`des_joint` (≈ 11%).
+
+![DES DR2 coverage bank](figures/des_dr2_v1_bank.png)
+
+## Y6 sources
 
 | Property | Y6 BAO mask (`des`) | Y6 joint mask (`des_joint`) |
 |---|---|---|
@@ -26,7 +60,7 @@ hour and cannot resume a download (a range request 10 MB into the file waited 77
 byte), so earlier attempts failed. A Colab download on 2026-11-29, in the US night, finished; the
 file is now cached on Drive under `DataSet/external/`, so nobody needs to download it again.
 
-## Banks
+## Y6 banks
 
 | Property | `des` (BAO) | `des_joint` |
 |---|---|---|
@@ -41,7 +75,7 @@ Both banks use non-overlapping 3.5° gnomonic tiles (512²), keep tiles that are
 split them by coverage, so val/test masks are never seen in training. The tile grids differ because
 each starts from its own footprint's declination range. No tile is fully observed in either bank.
 
-## The two masks on the same sky
+## The two Y6 masks on the same sky
 
 To compare like with like, the BAO mask was cut at the 404 tile centres of the joint bank:
 
@@ -78,6 +112,8 @@ The three most-masked interior val masks of the BAO bank, with 64 × 64 px (26�
 
 ## Which level to use
 
+- **`des_dr2`** is the default (the advisor's choice): the DES imaging footprint with its edges and
+  poorly covered areas, but no foreground holes.
 - **`des_joint`** is the closer match to a real DES weak-lensing analysis: the joint mask is the
   footprint of the Y6 cosmology analyses, and it keeps the small holes and their sharp edges, which
   are what makes inpainting hard.

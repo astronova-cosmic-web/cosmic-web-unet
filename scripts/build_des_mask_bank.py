@@ -1,13 +1,16 @@
 """Build a bank of real DES survey masks for a mask level of the data config.
 
 Default (the advisor's choice): the DES DR2 riz coverage map from the NOIRLab Astro
-Data Lab, every NSIDE 4096 NESTED pixel (≈ 0.86′) where the r, i and z images each
-cover more than half of the pixel. It holds the survey edges and poorly covered pixels, but
-no bright-star or foreground holes. ``--query`` downloads it to the ``--hpix``
-path if missing (``pip install astro-datalab``):
+Data Lab (``des_dr2.coverage``), the NSIDE 4096 pixels where the r, i and z images
+each cover more than half of the pixel. NOIRLab's pixel numbers were rounded through
+float32, so the footprint is rebuilt at ≈ 3.4′ resolution
+(``HealpixFootprint.from_dr2_coverage``). It holds the survey edges and poorly
+covered areas, but no bright-star or foreground holes. ``--query`` saves the
+passing rows' ``hpix_4096`` values to the ``--dr2-coverage`` path if it is missing
+(``pip install astro-datalab``):
 
     python scripts/build_des_mask_bank.py --config configs/data.yaml --level des_dr2 \
-        --hpix /path/to/des_dr2_hpix4096.npy [--query]
+        --dr2-coverage /path/to/des_dr2_coverage_riz.npy [--query]
 
 Y6 joint mask (level ``des_joint``): the area used by all DES Y6 cosmology analyses
 (4031 deg²), at NSIDE 131072 with bright-star and foreground holes.
@@ -68,7 +71,7 @@ def download(url: str, path: Path) -> None:
 
 
 def query_noirlab(n_chunks: int = 48) -> np.ndarray:
-    """Download the DR2 footprint pixels in ``n_chunks`` index ranges (keeps each query small)."""
+    """``hpix_4096`` of every passing ``des_dr2.coverage`` row, in ``n_chunks`` index ranges (small queries)."""
     from io import StringIO
 
     import pandas as pd
@@ -139,9 +142,10 @@ def main(argv=None) -> None:
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--y6-mask", help="DES Y6 joint footprint mask (.hsp)")
     src.add_argument("--y6-bao-mask", help="DES Y6 BAO mask (.fits.gz), NSIDE 4096; small and quick to download")
-    src.add_argument("--hpix", help="cached .npy of footprint pixel indices (NSIDE 4096, NESTED), e.g. DES DR2 coverage (default level)")
+    src.add_argument("--dr2-coverage", help="cached .npy of NOIRLab des_dr2.coverage hpix_4096 values (default level)")
+    src.add_argument("--hpix", help=".npy of exact footprint pixel indices (NSIDE 4096, NESTED)")
     ap.add_argument("--download", action="store_true", help="download --y6-mask / --y6-bao-mask from the DES release if missing")
-    ap.add_argument("--query", action="store_true", help="download --hpix (DR2) from NOIRLab if missing")
+    ap.add_argument("--query", action="store_true", help="download --dr2-coverage from NOIRLab if missing")
     ap.add_argument("--min-frac", type=float, default=0.0,
                     help="--y6-bao-mask: drop pixels observed less than this fraction (default: keep all)")
     ap.add_argument("--npix", type=int, default=512, help="mask size in pixels; must match the maps (default 512)")
@@ -189,23 +193,41 @@ def main(argv=None) -> None:
                 "order": fp.order, "min_frac": args.min_frac, "n_footprint_pixels": int(fp.pixels.size),
                 "footprint_sha256": hashlib.sha256(fp.pixels.tobytes()).hexdigest(), "area_deg2": round(area, 1)}
         title = "DES Y6 BAO mask"
+    elif args.dr2_coverage:
+        path = Path(args.dr2_coverage)
+        if not path.is_file():
+            if not args.query:
+                raise SystemExit(f"{path} not found; pass --query to download DES DR2 coverage from NOIRLab")
+            print("Downloading DES DR2 riz coverage rows from NOIRLab ...")
+            values = query_noirlab()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            np.save(path, values)
+            print(f"cached {values.size:,} rows to {path}")
+        values = np.load(path)
+        fp = HealpixFootprint.from_dr2_coverage(values)
+        area = fp.area_deg2
+        print(f"footprint: {values.size:,} passing rows -> {fp.pixels.size:,} NSIDE 4096 pixels, {area:,.0f} deg²")
+        if not 3000 <= area <= 7000:
+            raise SystemExit(f"area {area:,.0f} deg² is not DES-like (~5000); wrong file or cut?")
+        supersample = args.supersample or 1
+        meta = {"source": f"DES DR2 coverage, NOIRLab Astro Data Lab des_dr2.coverage ({path.name})",
+                "query": DR2_QUERY.split(" AND hpix_4096 >=")[0],
+                "decoding": "hpix_4096 float32-rounded; buckets observed if >= half their pixels pass",
+                "nside": DR2_NSIDE, "order": "nested", "n_rows": int(values.size),
+                "rows_sha256": hashlib.sha256(np.sort(values).astype(np.int64).tobytes()).hexdigest(),
+                "n_footprint_pixels": int(fp.pixels.size), "area_deg2": round(area, 1)}
+        title = "DES DR2 coverage (NOIRLab)"
     else:
         hpix = Path(args.hpix)
         if not hpix.is_file():
-            if not args.query:
-                raise SystemExit(f"{hpix} not found; pass --query to download DES DR2 coverage from NOIRLab")
-            print("Downloading DES DR2 riz coverage pixels from NOIRLab ...")
-            pixels = query_noirlab()
-            hpix.parent.mkdir(parents=True, exist_ok=True)
-            np.save(hpix, pixels)
-            print(f"cached {pixels.size:,} pixels to {hpix}")
+            raise SystemExit(f"{hpix} not found")
         fp = HealpixFootprint(np.load(hpix), DR2_NSIDE)
         area = fp.area_deg2
         print(f"footprint: {fp.pixels.size:,} pixels, {area:,.0f} deg²")
         if not 3000 <= area <= 7000:
             raise SystemExit(f"area {area:,.0f} deg² is not DES-like (~5000); wrong NSIDE or cut?")
         supersample = args.supersample or 1
-        meta = {"source": f"HEALPix pixel list {hpix.name} (e.g. DES DR2 riz coverage frac_det > 0.5)",
+        meta = {"source": f"HEALPix pixel list {hpix.name}",
                 "nside": DR2_NSIDE, "order": "nested", "n_footprint_pixels": int(fp.pixels.size),
                 "footprint_sha256": hashlib.sha256(fp.pixels.tobytes()).hexdigest(), "area_deg2": round(area, 1)}
         title = "DES pixel-list footprint"

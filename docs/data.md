@@ -87,16 +87,25 @@ are three sources, each with its own bank and mask level; build each bank once w
 `notebooks/des_masks.ipynb` (`SOURCE`), or:
 
 - **DES DR2 coverage (level `des_dr2`, default):** the advisor's choice (Dec 2026). The NOIRLab Astro
-  Data Lab table `des_dr2.coverage` lists every NSIDE 4096 NESTED pixel (≈ 0.86′) with the fraction of it
-  each band's images cover; the footprint is the pixels with `frac_det_r`, `frac_det_i` and
-  `frac_det_z` all above 0.5. `--query` downloads it in 48 index ranges (anonymous login, needs
-  `pip install astro-datalab`) and caches the pixel list as `.npy`. It is the imaging footprint only:
+  Data Lab table `des_dr2.coverage` has one row per NSIDE 4096 NESTED pixel (≈ 0.86′) with the fraction
+  of it each band's images cover; the footprint is the pixels with `frac_det_r`, `frac_det_i` and
+  `frac_det_z` all above 0.5: 5,099 deg², 429 masks (353 interior). `--query` downloads the passing
+  rows in 48 index ranges (24.6 M rows, about 4 min; anonymous login, needs `pip install astro-datalab`)
+  and caches their `hpix_4096` values as `.npy` (197 MB). It is the imaging footprint only:
   survey edges and pixels with too little r, i or z coverage, but **no bright-star or foreground holes**.
-  `hpix_4096` really is NSIDE 4096 (its 24.6 M pixels are more than the whole NSIDE 1024 sky), so it
-  is used as is; dividing it by 16 would fill in holes.
+  **Its pixel numbers are rounded.** `hpix_4096` is declared `BIGINT`, but the values went through
+  float32 when the table was loaded: above 2²⁴ they are rounded to a multiple of 2, 4, 8 or 16 (16 for
+  most of DES, whose NESTED indices are above 2²⁷), so up to 17 neighbouring pixels share one value and
+  which row is which is lost. The row counts per value match the float32 rounding groups exactly
+  (checked on the server). `HealpixFootprint.from_dr2_coverage` maps each value back to the pixels that
+  round to it and keeps the whole group when at least half of them have a passing row, then drops
+  isolated 3.4′ cells (a group can straddle a jump of the NESTED order and land half of itself far
+  away, even in the north; 0.02% of the area). The footprint is therefore right at **≈ 3.4′**
+  (NSIDE 1024), not 0.86′. Using the values as pixel numbers keeps 1 pixel in 12 (419 deg²); dividing
+  them by 16 (the prototype's fix) gets the resolution right but puts half of each group in the wrong cell.
 
   ```bash
-  python scripts/build_des_mask_bank.py --config configs/data.yaml --level des_dr2 --hpix /content/drive/MyDrive/Astronova/Research/DataSet/external/des_dr2_hpix4096.npy --query
+  python scripts/build_des_mask_bank.py --config configs/data.yaml --level des_dr2 --dr2-coverage /content/drive/MyDrive/Astronova/Research/DataSet/external/des_dr2_coverage_riz.npy --query
   ```
 
 - **Y6 BAO mask (level `des`):** `DESY6BAO_mask.fits.gz`, 71 MB, the footprint of the DES Y6 BAO

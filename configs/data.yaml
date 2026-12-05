@@ -43,7 +43,7 @@ observation:
     high: {fraction: 0.30, edge_px: 8, gap_height_px: [6, 12], star_radius_px: [3, 20]}
     # Real DES survey masks: cutouts of a DES footprint map (survey edges and, for Y6, foreground holes). Build each
     # bank once with scripts/build_des_mask_bank.py (notebooks/des_masks.ipynb); the bank's meta records its source.
-    #   des_dr2:   DES DR2 riz coverage from NOIRLab (frac_det_r,i,z > 0.5; NSIDE 4096, ≈ 0.86′): the default,
+    #   des_dr2:   DES DR2 riz coverage from NOIRLab (frac_det_r,i,z > 0.5; effectively ≈ 3.4′): the default,
     #              chosen by the advisor (Dec 2026). Imaging coverage only: edges and gaps, no bright-star holes
     #   des:       Y6 BAO mask (NSIDE 4096, ≈ 0.86′): edges and the larger holes. Cut for the BAO galaxy sample,
     #              so not the default; kept because the Phase 1 report and PR #38 use it
