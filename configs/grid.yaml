@@ -1,0 +1,36 @@
+# Noise × mask grid runs (task 3.4, #21): the baseline U-Net with a shorter schedule.
+# Identical to baseline.yaml except train.epochs (12 instead of 30, so the cosine schedule
+# anneals within 12 epochs) and early stopping after 4 epochs without val improvement.
+# Replaying baseline seed 0 (high-mid): val loss was 0.00478 by epoch 9-13 against 0.00475
+# after 30 epochs, so a 12-epoch cosine run keeps nearly all of it in ~40% of the GPU time.
+# Keep baseline.yaml (30 epochs) for the baseline seeds 0-2 (task 2.5), so they stay comparable.
+# Pick the condition per run, e.g.:
+#   python scripts/train.py --config configs/grid.yaml --set data.noise=mid --set data.mask=des_dr2
+
+data:
+  config: data.yaml          # the data pipeline config, relative to this file
+  noise: high                # level names from data.yaml
+  mask: des_dr2
+  train: {mode: random, patch_size: 256, crops_per_map: 4, augment: true, resample_each_epoch: true}
+  val: {mode: tiles, patch_size: 256}
+  batch_size: 16
+  num_workers: 2
+  group_crops: true          # a map's crops stay together: its observation is built once (faster loading)
+
+model: {base_channels: 32, depth: 4, norm: batch, padding_mode: zeros}
+
+loss: {name: mse}
+
+optim: {name: adamw, lr: 1.0e-3, weight_decay: 0.0}
+schedule: {name: cosine, min_lr: 1.0e-5}
+
+train:
+  epochs: 12                 # baseline: 30
+  seed: 0
+  amp: true                  # mixed precision on GPU
+  grad_clip: null
+  early_stopping_patience: 4 # stop after 4 epochs without val improvement (baseline: off)
+
+output:
+  runs_dir: runs             # on Colab, point this at Drive so checkpoints survive the session
+  tensorboard: true
