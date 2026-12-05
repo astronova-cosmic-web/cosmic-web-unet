@@ -1,27 +1,28 @@
 """Build a bank of real DES survey masks for a mask level of the data config.
 
-Default (recommended): the official DES Y6 joint footprint mask, the area used by
-all DES Y6 cosmology analyses (4031 deg²), at NSIDE 131072 with bright-star and
-foreground holes:
+Default (the advisor's choice): the DES DR2 riz coverage map from the NOIRLab Astro
+Data Lab, every NSIDE 4096 NESTED pixel (≈ 0.86′) where the r, i and z images each
+cover more than half of the pixel. It holds the survey edges and imaging gaps, but
+no bright-star or foreground holes. ``--query`` downloads it to the ``--hpix``
+path if missing (``pip install astro-datalab``):
 
-    python scripts/build_des_mask_bank.py --config configs/data.yaml --level des \
+    python scripts/build_des_mask_bank.py --config configs/data.yaml --level des_dr2 \
+        --hpix /path/to/des_dr2_hpix4096.npy [--query]
+
+Y6 joint mask (level ``des_joint``): the area used by all DES Y6 cosmology analyses
+(4031 deg²), at NSIDE 131072 with bright-star and foreground holes.
+``--download`` fetches the 696 MB file from the DES release if it is missing. The
+DES server streams at ~100 KB/s and drops connections after about an hour, so the
+download may never finish:
+
+    python scripts/build_des_mask_bank.py --config configs/data.yaml --level des_joint \
         --y6-mask /path/to/jointmask_DESY6_2024-06-04.hsp [--download]
 
-``--download`` fetches the 696 MB file from the DES release if it is missing.
-The DES server streams at ~100 KB/s and drops connections after about an hour,
-so this download may never finish; then use the Y6 BAO mask instead.
-
-Y6 BAO mask: the DES Y6 large-scale-structure (BAO) footprint, 71 MB, as NSIDE
-4096 (≈ 0.86′) pixels with foreground masking, so it misses holes smaller than ~1′:
-
-    python scripts/build_des_mask_bank.py --config configs/data.yaml --level des         --y6-bao-mask /path/to/DESY6BAO_mask.fits.gz [--download]
-
-Alternative: a cached .npy of NSIDE 4096 NESTED pixel indices, e.g. the DES DR2
-riz coverage map (``--query`` downloads it from the NOIRLab Astro Data Lab,
-``pip install astro-datalab``):
+Y6 BAO mask (level ``des``): the DES Y6 BAO footprint, 71 MB, as NSIDE 4096 pixels
+with foreground masking cut for the BAO galaxy sample; it misses holes smaller than ~1′:
 
     python scripts/build_des_mask_bank.py --config configs/data.yaml --level des \
-        --hpix /path/to/des_dr2_hpix4096.npy [--query]
+        --y6-bao-mask /path/to/DESY6BAO_mask.fits.gz [--download]
 
 The bank is written to the level's ``bank`` path, with a QA figure next to it.
 """
@@ -133,12 +134,12 @@ def save_figure(bank: dict, path: Path, size_deg: float, title: str) -> None:
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--config", required=True, help="data config YAML")
-    ap.add_argument("--level", default="des", help="mask level whose bank to build (default: des)")
+    ap.add_argument("--level", default="des_dr2", help="mask level whose bank to build (default: des_dr2)")
     ap.add_argument("--dataset-root", help="override dataset_root from the config")
     src = ap.add_mutually_exclusive_group(required=True)
-    src.add_argument("--y6-mask", help="DES Y6 joint footprint mask (.hsp); recommended")
+    src.add_argument("--y6-mask", help="DES Y6 joint footprint mask (.hsp)")
     src.add_argument("--y6-bao-mask", help="DES Y6 BAO mask (.fits.gz), NSIDE 4096; small and quick to download")
-    src.add_argument("--hpix", help="cached .npy of footprint pixel indices (NSIDE 4096, NESTED), e.g. DES DR2")
+    src.add_argument("--hpix", help="cached .npy of footprint pixel indices (NSIDE 4096, NESTED), e.g. DES DR2 coverage (default level)")
     ap.add_argument("--download", action="store_true", help="download --y6-mask / --y6-bao-mask from the DES release if missing")
     ap.add_argument("--query", action="store_true", help="download --hpix (DR2) from NOIRLab if missing")
     ap.add_argument("--min-frac", type=float, default=0.0,
