@@ -1,0 +1,31 @@
+{
+  "sessions": [
+    {
+      "started_utc": "2026-12-19T09:48:00+00:00",
+      "start_epoch": 0,
+      "git_commit": null,
+      "git_dirty": null,
+      "device": "cuda",
+      "gpu": "Tesla T4",
+      "torch": "2.11.0+cu130",
+      "numpy": "2.4.6",
+      "python": "3.12.10",
+      "finished_utc": "2026-12-19T12:19:49+00:00",
+      "end_epoch": 30,
+      "stop_reason": "completed"
+    }
+  ],
+  "run_name": "baseline_high-mid_seed1",
+  "experiment": "baseline",
+  "parameters": 7240801,
+  "dataset_root": "/__modal/volumes/vo-b037AbW26KqD6l8H0HXtEV/dataset_v1",
+  "dataset_fingerprint": "aab7c9e55802405d61cc231a5968d18fb2ff8fe7d11eaebb0630040c62fcdd51",
+  "train_items_per_epoch": 28000,
+  "val_items": 6000,
+  "epochs_completed": 30,
+  "stop_reason": "completed",
+  "best_val_loss": 0.004754149314016104,
+  "best_epoch": 30,
+  "peak_gpu_mem_gb": 5.719,
+  "checkpoint_mb": 87.0
+}

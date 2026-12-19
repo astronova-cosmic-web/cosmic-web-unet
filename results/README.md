@@ -13,7 +13,8 @@ The record of every training run, so the team can compare runs and pick up work 
 | [`pilot_t4`](pilot_t4/) | baseline, 2 epochs × 300/50 batches | `2344ad9` | done, pilot (#15) | 0.00536 (2) | 0.00732 | `pilot_t4_best.pt` in the release (smoke tests only) |
 | [`baseline_high-mid_seed0`](baseline_high-mid_seed0/) | `configs/baseline.yaml`, noise high, mask mid, seed 0 | `749a5fb` | done, 30 epochs (#16) | 0.00475 (28) | 0.00690 | `best.pt` on Drive; to be added to the release |
 | `baseline_high-des_dr2_seed0` | baseline, noise high, mask des_dr2, seed 0 | `cb63d99` | stopped after epoch 4, replaced by `grid_high-des_dr2_seed0` (#21) | 0.00484 (2) | 0.00696 | none |
-| `baseline_high-mid_seed1`, `seed2` | baseline, noise high, mask mid | | not started | | | |
+| [`baseline_high-mid_seed1`](baseline_high-mid_seed1/) | `configs/baseline.yaml`, noise high, mask mid, seed 1 | `03cbac4` | done, 30 epochs on Modal T4 (#16) | 0.00475 (30) | 0.00690 | `best.pt` on Modal / Drive; to be added to the release |
+| [`baseline_high-mid_seed2`](baseline_high-mid_seed2/) | `configs/baseline.yaml`, noise high, mask mid, seed 2 | `03cbac4` | done, 30 epochs on Modal T4 (#16) | 0.00475 (27) | 0.00690 | `best.pt` on Modal / Drive; to be added to the release |
 | `grid_high-des_dr2_seed0` | `configs/grid.yaml`, noise high, mask des_dr2 | | not started | | | |
 
 Every run so far used a Colab T4 at about 415 s per full epoch (about 3.5 GPU-h for 30 epochs), with 2.6 GB peak GPU memory. Train ≈ val throughout. A val spike at epochs 4–7, while the learning rate is near 1e-3, is normal: see the reference curve in `baseline_high-mid_seed0/metrics.csv` before stopping a run.
