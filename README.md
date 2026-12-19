@@ -26,6 +26,7 @@ pixel-loss-only U-Net across controlled noise and masking conditions.
 | `scripts/` | Command-line helpers |
 | `tests/` | Automated tests |
 | `docs/`, `reports/` | Documentation, reports and figures |
+| `results/` | Training-run records; checkpoints and executed notebooks are in GitHub Releases |
 
 ## Setup
 

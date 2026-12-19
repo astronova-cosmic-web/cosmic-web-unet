@@ -1,0 +1,31 @@
+{
+  "sessions": [
+    {
+      "started_utc": "2026-11-29T11:17:57+00:00",
+      "start_epoch": 0,
+      "git_commit": "2344ad9",
+      "git_dirty": false,
+      "device": "cuda",
+      "gpu": "Tesla T4",
+      "torch": "2.14.1+cu130",
+      "numpy": "2.4.6",
+      "python": "3.13.16",
+      "finished_utc": "2026-11-29T11:24:18+00:00",
+      "end_epoch": 2,
+      "stop_reason": "completed"
+    }
+  ],
+  "run_name": "pilot_t4",
+  "experiment": "baseline",
+  "parameters": 7240801,
+  "dataset_root": "/content/cosmicweb_data/dataset_v1",
+  "dataset_fingerprint": "aab7c9e55802405d61cc231a5968d18fb2ff8fe7d11eaebb0630040c62fcdd51",
+  "train_items_per_epoch": 28000,
+  "val_items": 6000,
+  "epochs_completed": 2,
+  "stop_reason": "completed",
+  "best_val_loss": 0.00535813675262034,
+  "best_epoch": 2,
+  "peak_gpu_mem_gb": 2.598,
+  "checkpoint_mb": 87.0
+}

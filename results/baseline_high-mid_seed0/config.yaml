@@ -1,0 +1,49 @@
+data:
+  config: /content/cosmic-web-unet/configs/data.yaml
+  dataset_root: /content/drive/MyDrive/Astronova/Research/DataSet
+  root: /content/cosmicweb_data/dataset_v1
+  noise: high
+  mask: mid
+  train:
+    mode: random
+    patch_size: 256
+    crops_per_map: 4
+    augment: true
+    resample_each_epoch: true
+  val:
+    mode: tiles
+    patch_size: 256
+    crops_per_map: 4
+    augment: false
+    resample_each_epoch: false
+  batch_size: 16
+  num_workers: 2
+  group_crops: true
+model:
+  base_channels: 32
+  depth: 4
+  norm: batch
+  padding_mode: zeros
+loss:
+  name: mse
+optim:
+  name: adamw
+  lr: 0.001
+  weight_decay: 0.0
+schedule:
+  name: cosine
+  min_lr: 1.0e-05
+train:
+  epochs: 30
+  seed: 0
+  amp: true
+  grad_clip: null
+  early_stopping_patience: null
+  deterministic: false
+  limit_train_batches: null
+  limit_val_batches: null
+output:
+  runs_dir: /content/drive/MyDrive/Astronova/Research/runs
+  name: null
+  tensorboard: true
+experiment: baseline
