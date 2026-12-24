@@ -44,6 +44,23 @@ listed under `failed_maps`. A FITS `ANGLE` header that disagrees with `map_size_
 **Size:** about 1 MiB per map, roughly 10 GB for all 10,000 maps at one redshift. Only clean κ is
 stored, so every noise × mask condition (task 3.4) reuses the same files.
 
+### Getting the built data from Hugging Face
+
+Dataset v1 and the DES mask banks are also in the **private** Hugging Face dataset
+`astronova-cosmic-web/cosmic-web-unet` (about 10.5 GB), uploaded from Drive with
+`notebooks/hf_upload.ipynb`. Its layout mirrors `DataSet/`, so the download folder can be used as
+`dataset_root` directly. It belongs to the Hugging Face organization `astronova-cosmic-web`: ask an
+org admin to add your Hugging Face account (role `read`), then run `huggingface-cli login`:
+
+```python
+from huggingface_hub import snapshot_download
+root = snapshot_download("astronova-cosmic-web/cosmic-web-unet", repo_type="dataset", local_dir="data")
+```
+
+Then train with `--set data.dataset_root=<root>` (or `COSMICWEB_DATASET_ROOT=<root>` for the
+notebooks outside Colab). The dataset card (`docs/hf_dataset_card.md`) lists the files and the
+credits. The κ maps come from MassiveNuS, so keep the dataset private.
+
 ## 3. Observations (generated on the fly)
 
 `ShearMapDataset(root, split, cfg.observation, noise, mask, ...)` turns each κ map into:
