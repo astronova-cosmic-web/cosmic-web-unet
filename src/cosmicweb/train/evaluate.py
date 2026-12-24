@@ -98,7 +98,8 @@ def _ks_maps(x: np.ndarray, scale: float, pixel_arcmin: float, smoothing_arcmin:
 
 def evaluate_run(run_dir: str | Path, split: str = "val", *, checkpoint: str = "best", noise: str | None = None,
                  mask: str | None = None, data_root: str | Path | None = None, data_config: str | Path | None = None,
-                 device: str | None = None, batch_size: int = 8, num_workers: int = 2, max_maps: int | None = None,
+                 dataset_root: str | Path | None = None, device: str | None = None, batch_size: int = 8,
+                 num_workers: int = 2, max_maps: int | None = None,
                  ks_smoothing_arcmin: float = DEFAULT_KS_SMOOTHING_ARCMIN, n_examples: int = 4,
                  out_dir: str | Path | None = None, verbose: bool = True) -> dict:
     """Evaluate one trained run on full maps of ``split``; returns the contents of ``summary.json``
@@ -113,6 +114,8 @@ def evaluate_run(run_dir: str | Path, split: str = "val", *, checkpoint: str = "
             levels test the model under conditions it was not trained for.
         data_root: the built dataset folder; default the run's ``data.root``.
         data_config: ``configs/data.yaml``; default the run's ``data.config``.
+        dataset_root: the ``DataSet`` folder the mask banks are found from; default the run's
+            ``data.dataset_root`` (set it when the data is somewhere else than during training).
         max_maps: evaluate only the first N maps of the split (quick checks).
         ks_smoothing_arcmin: Gaussian σ of the Kaiser–Squires reference.
         n_examples: how many of the first maps to store as examples.
@@ -132,7 +135,7 @@ def evaluate_run(run_dir: str | Path, split: str = "val", *, checkpoint: str = "
 
     d = cfg["data"]
     noise, mask = noise or d["noise"], mask or d["mask"]
-    dcfg = load_config(data_config or d["config"], dataset_root=d.get("dataset_root"))
+    dcfg = load_config(data_config or d["config"], dataset_root=dataset_root or d.get("dataset_root"))
     root = Path(data_root or d.get("root") or dcfg.build.output_dir)
     if not (root / "dataset.json").exists():
         raise FileNotFoundError(f"no built dataset in {root}; pass data_root")
