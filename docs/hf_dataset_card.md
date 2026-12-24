@@ -49,7 +49,7 @@ generated_data/
 ```python
 from huggingface_hub import snapshot_download
 
-root = snapshot_download("DhinanjayaFernando/cosmic-web-unet", repo_type="dataset",
+root = snapshot_download("astronova-cosmic-web/cosmic-web-unet", repo_type="dataset",
                          local_dir="data")   # about 10.5 GB; needs `huggingface-cli login`
 ```
 

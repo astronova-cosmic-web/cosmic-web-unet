@@ -47,13 +47,14 @@ stored, so every noise × mask condition (task 3.4) reuses the same files.
 ### Getting the built data from Hugging Face
 
 Dataset v1 and the DES mask banks are also in the **private** Hugging Face dataset
-`DhinanjayaFernando/cosmic-web-unet` (about 10.5 GB), uploaded from Drive with
+`astronova-cosmic-web/cosmic-web-unet` (about 10.5 GB), uploaded from Drive with
 `notebooks/hf_upload.ipynb`. Its layout mirrors `DataSet/`, so the download folder can be used as
-`dataset_root` directly (you need access to the dataset and `huggingface-cli login`):
+`dataset_root` directly. It belongs to the Hugging Face organization `astronova-cosmic-web`: ask an
+org admin to add your Hugging Face account (role `read`), then run `huggingface-cli login`:
 
 ```python
 from huggingface_hub import snapshot_download
-root = snapshot_download("DhinanjayaFernando/cosmic-web-unet", repo_type="dataset", local_dir="data")
+root = snapshot_download("astronova-cosmic-web/cosmic-web-unet", repo_type="dataset", local_dir="data")
 ```
 
 Then train with `--set data.dataset_root=<root>` (or `COSMICWEB_DATASET_ROOT=<root>` for the
