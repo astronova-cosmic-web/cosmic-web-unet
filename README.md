@@ -6,6 +6,9 @@ noisy and masked shear data using a compact U-Net. We compare a standard pixel-l
 against a hybrid loss that adds a power-spectrum term, to test whether it better preserves the
 statistics cosmologists measure from these maps. AstroNova 2026 student research project.
 
+[![Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-astronova--cosmic--web-ffcc4d)](https://huggingface.co/astronova-cosmic-web)
+[![Dataset](https://img.shields.io/badge/dataset-cosmic--web--unet%20%28private%29-8a63d2)](https://huggingface.co/datasets/astronova-cosmic-web/cosmic-web-unet)
+
 ## Research question
 
 How effectively can a U-Net reconstruct weak-lensing mass maps as an image-to-image task, and does
@@ -45,6 +48,11 @@ On Colab or Kaggle, do **not** reinstall `torch` or `numpy`; use the preinstalle
 
 Data is **not** stored in this repository. See [`docs/data.md`](docs/data.md) for download
 instructions and how to build the dataset (`scripts/build_dataset.py`).
+
+**Team members** can skip the build: dataset v1 and the DES mask banks are in the private Hugging Face
+dataset [`astronova-cosmic-web/cosmic-web-unet`](https://huggingface.co/datasets/astronova-cosmic-web/cosmic-web-unet)
+(about 10.5 GB). Ask an admin of the [Hugging Face organization](https://huggingface.co/astronova-cosmic-web)
+to add your account, then follow ["Getting the built data from Hugging Face"](docs/data.md#getting-the-built-data-from-hugging-face).
 
 - MassiveNuS convergence maps (Liu et al. 2018), the ground truth for training and testing
 - DES Y3 shape catalogue (Gatti et al. 2021), used only if the Week 33 feasibility gate passes
