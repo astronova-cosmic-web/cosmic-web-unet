@@ -13,9 +13,9 @@ The record of every training run, so the team can compare runs and pick up work 
 | [`pilot_t4`](pilot_t4/) | baseline, 2 epochs × 300/50 batches | `2344ad9` | done, pilot (#15) | 0.00536 (2) | 0.00732 | `pilot_t4_best.pt` in the release (smoke tests only) |
 | [`baseline_high-mid_seed0`](baseline_high-mid_seed0/) | `configs/baseline.yaml`, noise high, mask mid, seed 0 | `749a5fb` | done, 30 epochs (#16) | 0.00475 (28) | 0.00690 | `best.pt` on Drive; to be added to the release |
 | `baseline_high-des_dr2_seed0` | baseline, noise high, mask des_dr2, seed 0 | `cb63d99` | stopped after epoch 4, replaced by `grid_high-des_dr2_seed0` (#21) | 0.00484 (2) | 0.00696 | none |
-| [`baseline_high-mid_seed0_dgx`](baseline_high-mid_seed0_dgx/) | `configs/baseline.yaml`, noise high, mask mid, seed 0, DGX Spark | `ba701a2` | done, 30 epochs | 0.00475 (30) | 0.00689 | `best.pt`, not yet in a release |
-| [`baseline_high-mid_seed1`](baseline_high-mid_seed1/) | `configs/baseline.yaml`, noise high, mask mid, seed 1, DGX Spark | `ba701a2` | done, 30 epochs | 0.00475 (30) | 0.00689 | `best.pt`, not yet in a release |
-| [`baseline_high-mid_seed2`](baseline_high-mid_seed2/) | `configs/baseline.yaml`, noise high, mask mid, seed 2, DGX Spark | `ba701a2` | done, 30 epochs | 0.00475 (30) | 0.00689 | `best.pt`, not yet in a release |
+| [`baseline_high-mid_seed0_dgx`](baseline_high-mid_seed0_dgx/) | `configs/baseline.yaml`, noise high, mask mid, seed 0, DGX Spark | `ba701a2` | done, 30 epochs | 0.00475 (30) | 0.00689 | `best.pt` on Hugging Face (see below) |
+| [`baseline_high-mid_seed1`](baseline_high-mid_seed1/) | `configs/baseline.yaml`, noise high, mask mid, seed 1, DGX Spark | `ba701a2` | done, 30 epochs | 0.00475 (30) | 0.00689 | `best.pt` on Hugging Face (see below) |
+| [`baseline_high-mid_seed2`](baseline_high-mid_seed2/) | `configs/baseline.yaml`, noise high, mask mid, seed 2, DGX Spark | `ba701a2` | done, 30 epochs | 0.00475 (30) | 0.00689 | `best.pt` on Hugging Face (see below) |
 | `grid_high-des_dr2_seed0` | `configs/grid.yaml`, noise high, mask des_dr2 | | not started | | | |
 
 The Colab T4 runs took about 415 s per full epoch (about 3.5 GPU-h for 30 epochs) and the DGX Spark runs about 244 s (about 2 GPU-h), both with 2.6 GB peak GPU memory. Train ≈ val throughout. A val spike at epochs 4–7, while the learning rate is near 1e-3, is normal: see the reference curve in `baseline_high-mid_seed0/metrics.csv` before stopping a run.
@@ -32,6 +32,8 @@ The `des_dr2` run left no files apart from its notebook, which is in the release
 **Evaluation:** on the full validation maps the DGX baselines beat a blank κ = 0 map, but modestly (RMSE 0.00681 against 0.0073, 13.5% of the variance explained). See [`reports/eval/baseline_high-mid`](../reports/eval/baseline_high-mid/summary.md).
 
 **Hyperparameter search:** no setting beat the default. See [`hparam_search_high-mid/`](hparam_search_high-mid/README.md).
+
+**DGX checkpoints:** the `best.pt` files of the three baseline seeds are in the private model repo [`astronova-cosmic-web/cosmic-web-unet`](https://huggingface.co/astronova-cosmic-web/cosmic-web-unet) on Hugging Face (organisation members only). They are not in a GitHub release.
 
 The DGX records have local paths replaced by `<repo>`, `<data_root>` and `<runs_dir>`. Their `run.json` keeps the original run names `final_t00_seed0` to `2`.
 
