@@ -20,5 +20,4 @@ To keep the repository fast and clean while making results easy for the team to 
 
 - [`phase1/`](phase1/README.md): dataset v1 build summary and observation QA.
 - [`progress/`](progress/README.md): progress reports for the team and advisor (PDF plus its generator).
-- [`eval/baseline_high-mid/`](eval/baseline_high-mid/summary.md): validation evaluation of the three DGX baseline seeds against Kaiser–Squires and a blank map.
 - [`des_masks/`](des_masks/README.md): DES survey mask banks (`mask=des_dr2` from NOIRLab DR2 coverage, the default; `mask=des`, `mask=des_joint` from Y6) and how they compare.

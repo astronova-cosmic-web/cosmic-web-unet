@@ -11,7 +11,7 @@ of `configs/baseline.yaml` by more than the noise floor, so the default is kept.
 - **Stage 1:** 16 of the 324 combinations, 4 epochs, seed 0. To qualify, a trial had to reach a val loss below
   0.004770 (stage-0 mean minus range). None did; the lowest was 0.004794.
 - **Stage 2:** 12 epochs, early stopping (patience 4), seeds 0 and 1. Only the default, as nothing qualified.
-- **Final:** default, 30 epochs, seeds 0-2 (`../baseline_high-mid_seed*`).
+- **Final:** default, 30 epochs, seeds 0-2: best val loss 0.004754 for each seed.
 
 ## Caveats
 - t01, t05, t13, t14 and t15 ended at val loss 0.00541, the score of a blank map: they learned nothing, although the
@@ -22,5 +22,5 @@ of `configs/baseline.yaml` by more than the noise floor, so the default is kept.
 
 ## Files
 - `results.csv`, `results.md`: one row per run.
-- `epochs.csv`: per-epoch metrics of every run. `final_t00_seed0/1/2` are the baseline folders
-  `baseline_high-mid_seed0_dgx`, `seed1` and `seed2`.
+- `epochs.csv`: per-epoch metrics of every run. `final_t00_seed0/1/2` are the three
+  30-epoch runs of the final step.
