@@ -29,6 +29,12 @@ The `des_dr2` run left no files apart from its notebook, which is in the release
 
 **Still open:** whether the U-Net beats a blank κ = 0 map. Run `notebooks/evaluate.ipynb` on `baseline_high-mid_seed0` (#17).
 
+## Hyperparameter search
+
+A limited random search over the baseline's training settings (noise high, mask mid) found no setting that beats the default of `configs/baseline.yaml` beyond the noise floor. See [`hparam_search_high-mid/`](hparam_search_high-mid/README.md).
+
+Its final step retrained the default for 30 epochs with seeds 0, 1 and 2 on a DGX Spark, about 244 s per epoch with a 2.6 GB peak. All three reached a best val loss of 0.004754, reproducing the Colab seed-0 run (0.004755). Their `best.pt` files are in the private Hugging Face model repo [`astronova-cosmic-web/cosmic-web-unet`](https://huggingface.co/astronova-cosmic-web/cosmic-web-unet) (organisation members only). These are separate from any checkpoints with similar names in the GitHub releases.
+
 ## Using a checkpoint
 
 ```python
