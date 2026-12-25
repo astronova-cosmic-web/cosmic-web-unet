@@ -1,0 +1,29 @@
+# Plans of many runs: the loss-balance sweep (task 3.3, #20) and the noise × mask grid (task 3.4, #21).
+# The single place that defines which runs exist. notebooks/run_plan.ipynb and scripts/run_plan.py both
+# read this file, so every person and machine trains exactly the same runs under the same names.
+# Change it only by pull request, and before the runs start.
+
+sweep:
+  experiment: grid.yaml          # 12-epoch cosine schedule + early stopping (patience 4)
+  noise: high                    # the baseline condition, so the sweep connects to the baseline seeds (#16, #17)
+  mask: mid
+  seeds: [0, 1, 2]
+  # The 4 settings, "pixel-only → more spectrum weight", as multiples of λ_eq: the weight at which the
+  # spectrum term equals the MSE term for the trained baseline (notebooks/ps_loss.ipynb measures it).
+  multipliers: [0, 0.1, 1, 10]
+  # Filled in from reports/ps_loss/calibration.json after the calibration, then committed, so the
+  # weights never change between machines. null = read them from the calibration file.
+  weights: null                  # e.g. {x0: 0.0, x0.1: 2.0e-4, x1: 2.0e-3, x10: 2.0e-2}
+  loss_options: {}               # extra hybrid-loss options for every sweep run, e.g. {form: log, ell_max: 10000}
+
+grid:
+  experiment: grid.yaml
+  noises: [low, mid, high]       # LSST-like, intermediate, DES Y3 (configs/data.yaml)
+  # mid: the baseline mask (15%); high: heavy masking (30%); des_dr2: the real DES DR2 footprint (default real mask).
+  # high × des_dr2 is the DES-like condition the feasibility gate (#24) looks at. Confirm with the advisor (#4).
+  masks: [mid, high, des_dr2]
+  seeds: [0, 1]                  # 3 × 3 conditions × 2 models × 2 seeds = 36 runs
+  models:
+    pixel: {name: mse}
+    # ps_weight: the weight chosen by the sweep (reports/sweep/selection.json); null = read it from there.
+    hybrid: {name: hybrid, ps_weight: null}

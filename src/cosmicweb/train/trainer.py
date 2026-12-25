@@ -92,13 +92,11 @@ def _atomic_save(obj, path: Path, attempts: int = 30) -> None:
 
 
 def build_loss(cfg: dict) -> nn.Module:
-    """Loss from ``cfg['loss']``. Only ``mse`` exists for now; the power-spectrum loss is #18."""
-    name, extra = cfg["name"], set(cfg) - {"name"}
-    if name == "mse":
-        if extra:
-            raise ValueError(f"loss 'mse' takes no options, got {sorted(extra)}")
-        return nn.MSELoss()
-    raise ValueError(f"unknown loss {name!r}; available: 'mse'")
+    """Loss from ``cfg['loss']``: ``mse``, or ``hybrid`` (MSE + power spectrum, #18); see
+    :func:`cosmicweb.losses.build_loss`."""
+    from ..losses import build_loss as _build
+
+    return _build(cfg)
 
 
 def _build_optimizer(cfg: dict, params) -> torch.optim.Optimizer:
