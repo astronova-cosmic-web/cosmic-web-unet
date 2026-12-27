@@ -130,12 +130,16 @@ def selected_weight(path: str | Path) -> float:
 
 
 def load_plan(name: str, path: str | Path, *, calibration: str | Path | None = None,
-              selection: str | Path | None = None) -> list[PlannedRun]:
-    """Build the plan ``name`` (``"sweep"`` or ``"grid"``) from ``configs/plans.yaml``.
+              selection: str | Path | None = None, models: Iterable[str] | None = None) -> list[PlannedRun]:
+    """Build the plan ``name`` from ``configs/plans.yaml``.
 
-    Weights left ``null`` in the file are read from the calibration file (sweep) or the
-    sweep's selection file (grid's hybrid model); if neither is given, it is an error, so a
-    run never starts with a guessed weight.
+    A plan's ``kind`` is ``"sweep"`` or ``"grid"`` (default: its name), so e.g. ``sweep_extended``
+    is a second sweep. Weights left ``null`` in the file are read from the calibration file
+    (sweep) or the sweep's selection file (grid's hybrid model); if neither is given, it is an
+    error, so a run never starts with a guessed weight.
+
+    ``models`` (grid only) keeps just those models, e.g. ``["pixel"]``: the pixel runs do not
+    depend on the sweep, so they can start before its weight is chosen.
     """
     import yaml
 
@@ -143,7 +147,10 @@ def load_plan(name: str, path: str | Path, *, calibration: str | Path | None = N
     if name not in plans:
         raise ValueError(f"no plan {name!r} in {path}; plans: {sorted(plans)}")
     spec = plans[name]
-    if name == "sweep":
+    kind = spec.get("kind", name)
+    if models is not None and kind != "grid":
+        raise ValueError(f"models= selects grid models; plan {name!r} is a {kind!r}")
+    if kind == "sweep":
         weights = spec.get("weights")
         if not weights:
             if calibration is None or not Path(calibration).exists():
@@ -152,9 +159,15 @@ def load_plan(name: str, path: str | Path, *, calibration: str | Path | None = N
             weights = calibration_weights(calibration, spec["multipliers"])
         return sweep_plan({str(k): float(v) for k, v in weights.items()}, seeds=spec["seeds"], noise=spec["noise"],
                           mask=spec["mask"], experiment=spec["experiment"], loss_options=spec.get("loss_options") or {})
-    if name == "grid":
+    if kind == "grid":
+        chosen = dict(spec["models"])
+        if models is not None:
+            unknown = sorted(set(models) - set(chosen))
+            if unknown:
+                raise ValueError(f"unknown grid models {unknown}; models: {sorted(chosen)}")
+            chosen = {k: v for k, v in chosen.items() if k in set(models)}
         models = {}
-        for label, loss in spec["models"].items():
+        for label, loss in chosen.items():
             loss = dict(loss)
             if loss.get("name") == "hybrid" and loss.get("ps_weight") is None:
                 if selection is None or not Path(selection).exists():
@@ -168,7 +181,7 @@ def load_plan(name: str, path: str | Path, *, calibration: str | Path | None = N
             models[str(label)] = loss
         return grid_plan(models, noises=spec["noises"], masks=spec["masks"], seeds=spec["seeds"],
                          experiment=spec["experiment"])
-    raise ValueError(f"unknown plan kind {name!r}: 'sweep' or 'grid'")
+    raise ValueError(f"plan {name!r} has unknown kind {kind!r}: 'sweep' or 'grid'")
 
 
 def run_status(run_dir: str | Path) -> str:

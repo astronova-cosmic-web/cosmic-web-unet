@@ -161,6 +161,36 @@ def test_load_plan_from_plans_yaml(tmp_path):
         load_plan("baseline", plans)
 
 
+def test_extended_sweep_and_pixel_only_grid(tmp_path):
+    """sweep_extended reuses the sweep's run names and adds x2, x3, x5; the grid's pixel runs
+    load without the sweep's selection."""
+    from cosmicweb.train import load_plan, save_calibration
+
+    repo = Path(__file__).resolve().parents[1]
+    plans = repo / "configs" / "plans.yaml"
+    cal = save_calibration({"mse": 5e-3, "ps": 2.0, "lambda_eq": 2.5e-3}, {}, tmp_path / "calibration.json")
+    sweep = {r.name: r for r in load_plan("sweep", plans, calibration=cal)}
+    ext = {r.name: r for r in load_plan("sweep_extended", plans, calibration=cal)}
+    assert len(ext) == 7 * 3
+    assert set(sweep) < set(ext)  # the sweep's runs are part of it, under the same names...
+    assert all(ext[n].overrides == sweep[n].overrides for n in sweep)  # ...and the same settings
+    new = {ext[n].group for n in set(ext) - set(sweep)}
+    assert new == {"x2", "x3", "x5"}
+    assert ext["sweep-x3_high-mid_seed0"].loss["ps_weight"] == pytest.approx(7.5e-3)
+
+    pixel = load_plan("grid", plans, models=["pixel"])  # no selection needed
+    assert len(pixel) == 18 and {r.group for r in pixel} == {"pixel"}
+    assert all("loss.name=mse" in r.overrides for r in pixel)
+    sel = tmp_path / "selection.json"
+    sel.write_text(json.dumps({"choice": "sweep-x1_high-mid", "ps_weight": 2.5e-3}), encoding="utf-8")
+    full = load_plan("grid", plans, selection=sel)
+    assert {r.name for r in pixel} == {r.name for r in full if r.group == "pixel"}  # the same runs either way
+    with pytest.raises(ValueError, match="unknown grid models"):
+        load_plan("grid", plans, models=["pixl"])
+    with pytest.raises(ValueError, match="grid models"):
+        load_plan("sweep", plans, calibration=cal, models=["pixel"])
+
+
 def test_run_plan_script_status(tmp_path, capsys):
     import importlib.util
 

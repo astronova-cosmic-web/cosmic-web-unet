@@ -28,7 +28,11 @@ The `des_dr2` run left no files apart from its notebook, which is in the release
 | 3 | 0.00482 | 0.00484 | 0.00696 |
 | 4 | 0.00480 | 0.00513 | 0.00716 |
 
-**Still open:** whether the U-Net beats a blank κ = 0 map. Run `notebooks/evaluate.ipynb` on `baseline_high-mid_seed0` (#17).
+**Does the U-Net beat a blank κ = 0 map?** Yes, but narrowly: over seeds 0–2 on the 1,500 full validation maps, RMSE is 0.00681 against 0.00730, 6.7% lower, and it explains 13.5% of the κ variance. Its maps are much too smooth: the power spectrum is 10–40% of the true one on large scales and under 1% at ℓ > 5000. See [`reports/baseline_val/`](../reports/baseline_val/summary.md) (#17).
+
+## Loss-balance sweep
+
+The 12 runs `sweep-x{0,0.1,1,10}_high-mid_seed{0,1,2}` (`configs/grid.yaml`, commit `8c4b219`, NVIDIA GB10, about 0.8 GPU-h each) have their records and evaluation summaries here. The tables, figures and the pre-registered choice (x1, λ = 3.7e-4) are in [`reports/sweep/`](../reports/sweep/models.md) (#20). Their checkpoints are not in Git or the release.
 
 ## Hyperparameter search
 
