@@ -1,0 +1,79 @@
+{
+  "terms": {
+    "mse": 0.0048588605318218465,
+    "ps": 13.042468166351318,
+    "blank_mse": 0.00553182109259069,
+    "n_tiles": 800,
+    "split": "val",
+    "noise": "high",
+    "mask": "mid",
+    "loss": {
+      "name": "hybrid",
+      "ps_weight": 1.0
+    },
+    "checkpoint": "runs/baseline_high-mid_seed0/checkpoints/best.pt",
+    "lambda_eq": 0.0003725414906020148
+  },
+  "weights": {
+    "x0": 0.0,
+    "x0.1": 3.7e-05,
+    "x1": 0.00037,
+    "x10": 0.0037
+  },
+  "forms": {
+    "ratio": {
+      "options": {
+        "form": "ratio"
+      },
+      "ps": 0.9073766005039215,
+      "lambda_eq": 0.00535484442636434
+    },
+    "log, \u2113 \u2264 10000": {
+      "options": {
+        "ell_max": 10000.0
+      },
+      "ps": 11.124827308654785,
+      "lambda_eq": 0.0004367582881975882
+    }
+  },
+  "stability": {
+    "x0": {
+      "ps_weight": 0.0,
+      "best_val_loss": 0.005486790638417006,
+      "mse": 0.005775425373576582,
+      "ps": 26.971489238739014,
+      "rmse_kappa": 0.007599621946897478,
+      "finite": true
+    },
+    "x0.1": {
+      "ps_weight": 3.7e-05,
+      "best_val_loss": 0.005534554090350866,
+      "mse": 0.005587487760931253,
+      "ps": 3.7196911096572878,
+      "rmse_kappa": 0.007474950007144698,
+      "finite": true
+    },
+    "x1": {
+      "ps_weight": 0.00037,
+      "best_val_loss": 0.006657023552805185,
+      "mse": 0.006483802921138704,
+      "ps": 0.9626691281795502,
+      "rmse_kappa": 0.008052206480921056,
+      "finite": true
+    },
+    "x10": {
+      "ps_weight": 0.0037,
+      "best_val_loss": 0.011379406623542308,
+      "mse": 0.009532166691496969,
+      "ps": 0.6017435550689697,
+      "rmse_kappa": 0.009763281564872012,
+      "finite": true
+    }
+  },
+  "checks": {
+    "all losses finite": true,
+    "PS term at the largest \u03bb below x0's": true,
+    "pixel RMSE of the largest \u03bb \u2264 1.5 \u00d7 x0": true
+  },
+  "baseline": "baseline_high-mid_seed0"
+}
