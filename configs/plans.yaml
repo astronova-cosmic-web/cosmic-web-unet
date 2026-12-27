@@ -16,6 +16,23 @@ sweep:
   weights: null                  # e.g. {x0: 0.0, x0.1: 2.0e-4, x1: 2.0e-3, x10: 2.0e-2}
   loss_options: {}               # extra hybrid-loss options for every sweep run, e.g. {form: log, ell_max: 10000}
 
+# Extension of the sweep, added AFTER its results (2026-12-27; see #4 and #20): x1 (+4.1% RMSE) and x10
+# (+15.6%) leave a gap where the trade-off between pixel error and power is unknown, so every threshold
+# between 5% and 15% picks x1. Three more weights fill it, so the advisor can choose the threshold seeing
+# the whole curve. Same condition, schedule and seeds; x0, x0.1, x1 and x10 are the sweep's own runs (same
+# names), so only x2, x3 and x5 are trained. The sweep's pre-registered choice stays in reports/sweep/
+# selection.json, which the grid reads; this plan writes its report to reports/sweep_extended/ and is
+# reported as exploratory.
+sweep_extended:
+  kind: sweep
+  experiment: grid.yaml
+  noise: high
+  mask: mid
+  seeds: [0, 1, 2]
+  multipliers: [0, 0.1, 1, 2, 3, 5, 10]
+  weights: null                  # read from reports/ps_loss/calibration.json, like the sweep
+  loss_options: {}
+
 grid:
   experiment: grid.yaml
   noises: [low, mid, high]       # LSST-like, intermediate, DES Y3 (configs/data.yaml)

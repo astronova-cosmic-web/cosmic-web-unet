@@ -4,6 +4,8 @@
     python scripts/run_plan.py --plan sweep --calibration reports/ps_loss/calibration.json \
         --runs-dir runs --dataset-root /data/DataSet --worker 0 --n-workers 2 [--max-runs 3]
     python scripts/run_plan.py --plan grid --selection reports/sweep/selection.json --runs-dir runs ...
+    python scripts/run_plan.py --plan grid --models pixel --runs-dir runs ...   # pixel runs only, no sweep weight
+    python scripts/run_plan.py --plan sweep_extended --calibration reports/ps_loss/calibration.json ...
 
 The same as notebooks/run_plan.ipynb, for Modal, Kaggle scripts or a lab machine. Unfinished runs
 resume, finished ones are skipped; with --n-workers N, worker k takes every N-th run.
@@ -22,7 +24,8 @@ REPO = Path(__file__).resolve().parents[1]
 
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--plan", required=True, choices=["sweep", "grid"])
+    ap.add_argument("--plan", required=True, help="a plan in the plans file: sweep, sweep_extended, grid")
+    ap.add_argument("--models", nargs="+", help="grid only: train just these models, e.g. --models pixel")
     ap.add_argument("--plans", default=str(REPO / "configs" / "plans.yaml"), help="plans file (default configs/plans.yaml)")
     ap.add_argument("--calibration", help="calibration.json from notebooks/ps_loss.ipynb (sweep weights)")
     ap.add_argument("--selection", help="selection.json from notebooks/results_tables.ipynb (grid hybrid weight)")
@@ -39,7 +42,7 @@ def main(argv=None) -> None:
     ap.add_argument("--status", action="store_true", help="only print the status of every run")
     args = ap.parse_args(argv)
 
-    plan = load_plan(args.plan, args.plans, calibration=args.calibration, selection=args.selection)
+    plan = load_plan(args.plan, args.plans, calibration=args.calibration, selection=args.selection, models=args.models)
     status = plan_status(plan, args.runs_dir)
     for i, s in enumerate(status):
         mine = "*" if i % args.n_workers == args.worker else " "
