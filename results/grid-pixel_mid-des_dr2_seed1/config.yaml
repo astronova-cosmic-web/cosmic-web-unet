@@ -38,7 +38,7 @@ train:
   seed: 1
   amp: true
   grad_clip: null
-  early_stopping_patience: 4
+  early_stopping_patience: null
   deterministic: false
   limit_train_batches: null
   limit_val_batches: null

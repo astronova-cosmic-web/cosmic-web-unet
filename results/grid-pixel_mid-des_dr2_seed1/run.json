@@ -13,6 +13,20 @@
       "finished_utc": "2026-12-28T01:55:45+00:00",
       "end_epoch": 7,
       "stop_reason": "early stopping"
+    },
+    {
+      "started_utc": "2026-12-28T15:19:31+00:00",
+      "start_epoch": 7,
+      "git_commit": "2e692b7",
+      "git_dirty": false,
+      "device": "cuda",
+      "gpu": "NVIDIA GB10",
+      "torch": "2.11.0+cu130",
+      "numpy": "2.4.6",
+      "python": "3.12.3",
+      "finished_utc": "2026-12-28T15:39:26+00:00",
+      "end_epoch": 12,
+      "stop_reason": "completed"
     }
   ],
   "run_name": "grid-pixel_mid-des_dr2_seed1",
@@ -22,10 +36,10 @@
   "dataset_fingerprint": "aab7c9e55802405d61cc231a5968d18fb2ff8fe7d11eaebb0630040c62fcdd51",
   "train_items_per_epoch": 28000,
   "val_items": 6000,
-  "epochs_completed": 7,
-  "stop_reason": "early stopping",
-  "best_val_loss": 0.004100788094103336,
-  "best_epoch": 3,
-  "peak_gpu_mem_gb": 2.19,
+  "epochs_completed": 12,
+  "stop_reason": "completed",
+  "best_val_loss": 0.004033157947783669,
+  "best_epoch": 11,
+  "peak_gpu_mem_gb": 2.688,
   "checkpoint_mb": 87.0
 }
