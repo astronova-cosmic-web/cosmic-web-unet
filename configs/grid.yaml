@@ -29,7 +29,10 @@ train:
   seed: 0
   amp: true                  # mixed precision on GPU
   grad_clip: null
-  early_stopping_patience: 4 # stop after 4 epochs without val improvement (baseline: off)
+  # Off, as in the baseline. It was 4 until 2026-12-28: grid-pixel_mid-des_dr2_seed1 stopped at epoch 7 during
+  # the usual val fluctuation at high learning rate, missing the low-lr epochs where runs improve most (#56).
+  # No other sweep or grid run ever triggered it, so those runs are the same as runs without it.
+  early_stopping_patience: null
 
 output:
   runs_dir: runs             # on Colab, point this at Drive so checkpoints survive the session
