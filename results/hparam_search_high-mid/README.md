@@ -21,6 +21,7 @@ of `configs/baseline.yaml` by more than the noise floor, so the default is kept.
 - The training seed changes only initial weights and batch order. Crops, noise and augmentation use the data seed.
 
 ## Files
+- The search script is [`scripts/hparam_search.py`](../../scripts/hparam_search.py).
 - `results.csv`, `results.md`: one row per run.
 - `epochs.csv`: per-epoch metrics of every run. `final_t00_seed0/1/2` are the three
   30-epoch runs of the final step.
