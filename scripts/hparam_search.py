@@ -165,7 +165,7 @@ def execute(runs):
             print(f"skip {name}: {status(name)}", flush=True)
             continue
         if (folder / "metrics.csv").exists() and not (folder / "checkpoints/last.pt").exists():
-            folder.rename(OUT / f"{name}_interrupted")  # train.py cannot resume without a checkpoint
+            folder.rename(set_aside(name))  # train.py cannot resume without a checkpoint
         folder.mkdir(exist_ok=True)
         print(f"run {name}: {r['setting']}", flush=True)
         with (folder / "train.log").open("a") as log:
@@ -182,13 +182,37 @@ def execute(runs):
             sys.exit("two crashes in a row: stopping, this looks systematic")
 
 
+def set_aside(name):
+    """A free folder name for an interrupted run without a checkpoint: <name>_interrupted, then _interrupted2, ..."""
+    target, n = OUT / f"{name}_interrupted", 1
+    while target.exists():
+        n += 1
+        target = OUT / f"{name}_interrupted{n}"
+    return target
+
+
+def trained_commits(names):
+    """The commits the runs were trained at, from their run.json sessions, in first-seen order."""
+    seen = []
+    for name in names:
+        info = OUT / name / "run.json"
+        if not info.exists():
+            continue
+        for session in json.loads(info.read_text()).get("sessions", []):
+            if session.get("git_commit"):
+                label = session["git_commit"] + (" (dirty)" if session.get("git_dirty") else "")
+                if label not in seen:
+                    seen.append(label)
+    return seen
+
+
 def report():
     import numpy
     import torch
 
-    commit = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"],
-                            capture_output=True, text=True).stdout.strip()
-    header = [f"commit {commit}", f"python {sys.version.split()[0]}, torch {torch.__version__}, "
+    head = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"],
+                          capture_output=True, text=True).stdout.strip()
+    header = [f"python {sys.version.split()[0]}, torch {torch.__version__}, "
               f"CUDA {torch.version.cuda}, numpy {numpy.__version__}", f"dataset fingerprint {FINGERPRINT}",
               f"sampler seed {SAMPLER_SEED}"]
     fields = ["trial", "stage", "seed", *SPACE, "best_val_loss", "best_epoch", "val_rmse_kappa", "epochs_run",
@@ -215,6 +239,8 @@ def report():
                        items_per_s=round(statistics.mean(float(x["train_items_per_s"]) for x in m), 1),
                        peak_gpu_mem_gb=max(float(x["peak_gpu_mem_gb"]) for x in m))
         rows.append(row)
+    commits = trained_commits(r["run_folder"] for r in rows)
+    header.insert(0, f"trained at commit {', '.join(commits) or 'unknown'} (report made at {head})")
     header.append(f"training time so far {total / 3600:.2f} h")
     rows.sort(key=lambda x: (x["stage"], x.get("best_val_loss", math.inf)))
     with (OUT / "results.csv").open("w", newline="") as fh:
