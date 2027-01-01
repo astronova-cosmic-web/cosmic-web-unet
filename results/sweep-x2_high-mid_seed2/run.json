@@ -1,0 +1,31 @@
+{
+  "sessions": [
+    {
+      "started_utc": "2026-12-27T11:57:01+00:00",
+      "start_epoch": 0,
+      "git_commit": "9df5b5d",
+      "git_dirty": false,
+      "device": "cuda",
+      "gpu": "NVIDIA GB10",
+      "torch": "2.11.0+cu130",
+      "numpy": "2.4.6",
+      "python": "3.12.3",
+      "finished_utc": "2026-12-27T12:45:41+00:00",
+      "end_epoch": 12,
+      "stop_reason": "completed"
+    }
+  ],
+  "run_name": "sweep-x2_high-mid_seed2",
+  "experiment": "grid",
+  "parameters": 7240801,
+  "dataset_root": "data/hf/generated_data/dataset_v1",
+  "dataset_fingerprint": "aab7c9e55802405d61cc231a5968d18fb2ff8fe7d11eaebb0630040c62fcdd51",
+  "train_items_per_epoch": 28000,
+  "val_items": 6000,
+  "epochs_completed": 12,
+  "stop_reason": "completed",
+  "best_val_loss": 0.0061830338848133885,
+  "best_epoch": 12,
+  "peak_gpu_mem_gb": 2.185,
+  "checkpoint_mb": 87.0
+}

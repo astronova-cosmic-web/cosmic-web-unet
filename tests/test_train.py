@@ -83,7 +83,7 @@ def test_baseline_config_loads():
 def test_grid_config_is_the_baseline_with_a_shorter_schedule():
     base = load_experiment(REPO / "configs" / "baseline.yaml")
     grid = load_experiment(REPO / "configs" / "grid.yaml")
-    assert (grid["train"]["epochs"], grid["train"]["early_stopping_patience"]) == (12, 4)
+    assert (grid["train"]["epochs"], grid["train"]["early_stopping_patience"]) == (12, None)
     assert grid["data"]["mask"] == "des_dr2" and run_name(grid) == "grid_high-des_dr2_seed0"
     for cfg in (base, grid):  # everything else must stay identical, so grid runs compare with the baseline
         cfg["train"].pop("epochs"), cfg["train"].pop("early_stopping_patience"), cfg["data"].pop("mask")
@@ -187,6 +187,27 @@ def test_early_stopping(tmp_path, built):
                                        "train.early_stopping_patience=1", "train.epochs=5"])
     info = train(cfg, verbose=False)
     assert info["stop_reason"] == "early stopping" and info["epochs_completed"] == 2 and info["best_epoch"] == 1
+
+
+def test_run_stopped_early_resumes_to_the_end_without_early_stopping(tmp_path, built):
+    """Turning early stopping off and resuming gives exactly the run that never stopped (#56)."""
+    import csv
+
+    def rows(run_dir):
+        with open(run_dir / "metrics.csv", newline="", encoding="utf-8") as f:
+            return [(r["epoch"], r["train_loss"], r["val_loss"]) for r in csv.DictReader(f)]
+
+    # a frozen model (as in test_early_stopping): validation never improves after epoch 1, so patience 1 stops it
+    frozen = ["optim.lr=0.0", "schedule.name=constant", "model.norm=none", "train.epochs=4"]
+    full = experiment(tmp_path, built, [*frozen, "output.name=full"])
+    train(full, verbose=False)
+    part = experiment(tmp_path, built, [*frozen, "output.name=part", "train.early_stopping_patience=1"])
+    first = train(part, verbose=False)
+    assert first["stop_reason"] == "early stopping" and first["epochs_completed"] == 2
+    resumed = experiment(tmp_path, built, [*frozen, "output.name=part"])  # patience off (the default)
+    info = train(resumed, resume=True, verbose=False)
+    assert info["stop_reason"] == "completed" and info["epochs_completed"] == 4 and len(info["sessions"]) == 2
+    assert rows(Path(full["output"]["runs_dir"]) / "full") == rows(Path(resumed["output"]["runs_dir"]) / "part")
 
 
 def test_divergence_is_reported(tmp_path, built):
