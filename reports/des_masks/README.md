@@ -1,12 +1,14 @@
-# DES survey mask banks (`mask=des_dr2`, `mask=des`, `mask=des_joint`, task 1.4, #8)
+# DES survey mask banks (`mask=des_dr2`, `mask=des_y3`, `mask=des`, `mask=des_joint`, task 1.4, #8)
 
-QA for the three banks of real DES survey masks used by the `des_dr2`, `des` and `des_joint` mask
-levels (`configs/data.yaml`). All were built with `scripts/build_des_mask_bank.py` (also
-`notebooks/des_masks.ipynb`): the Y6 banks on 2026-11-29, the DR2 bank on 2026-12-05.
+QA for the four banks of real DES survey masks used by the `des_dr2`, `des_y3`, `des` and `des_joint`
+mask levels (`configs/data.yaml`). All were built with `scripts/build_des_mask_bank.py` (also
+`notebooks/des_masks.ipynb`): the Y6 banks on 2026-11-29, the DR2 bank on 2026-12-05, the Y3 bank on
+2027-01-02.
 
 | Level | Source | Bank file |
 |---|---|---|
 | `des_dr2` (default) | DES DR2 riz coverage, NOIRLab Astro Data Lab, effectively ≈ 3.4′ | `generated_data/des_masks/des_dr2_v1.npz` |
+| `des_y3` | DES Y3 analysis mask, NSIDE 4096 (≈ 0.86′) | `generated_data/des_masks/des_y3_v1.npz` |
 | `des` | DES Y6 BAO mask, NSIDE 4096 (≈ 0.86′) | `generated_data/des_masks/des_y6_v1.npz` |
 | `des_joint` | DES Y6 joint mask, NSIDE 131072 (≈ 1.6″) | `generated_data/des_masks/des_y6_joint_v1.npz` |
 
@@ -44,6 +46,31 @@ patches of poor coverage. It is a much milder mask than `des` or
 `des_joint` (≈ 11%).
 
 ![DES DR2 coverage bank](figures/des_dr2_v1_bank.png)
+
+## DES Y3 mask (`des_y3`)
+
+The advisor asked us to focus on DES Y3 (2027-01-02), the survey our noise level and our planned real
+data come from. This is the footprint of the DES Y3 analyses: the Y3 Gold, redMaGiC and MagLim joint
+mask from the Y3 release, so the mask of the Y3 shape catalogue we plan to use.
+
+| Property | `des_y3` |
+|---|---|
+| File | `y3_gold_2.2.1_RING_joint_redmagic_v0.5.1_wide_maglim_v2.2_mask.fits`, 327 MB (`y3a2_files/redmagic/`); file SHA-256 `59c14451…773ffc3` |
+| Format | FITS table of `HPIX` (RING, NSIDE 4096 ≈ 0.86′) and `FRACGOOD` |
+| Footprint | 20,416,530 pixels, 4,183 deg² (4,143 deg² weighted by `FRACGOOD`, the area of the Y3 shape catalogue); Dec −67.8° to +5.4° |
+| `FRACGOOD` | 0.81 to 1; 14.5% of the pixels are partly observed. All pixels are kept (`--min-frac 0`), as for the BAO mask |
+| Cutouts | 395; train / val / test 277 / 59 / 59 |
+| Observed fraction (min, quartiles, max) | 0.25, 0.80 / 0.86 / 0.89, 0.93 |
+| Interior tiles (≥ 0.85 observed) | 221 |
+| Interior tiles: masked area / holes / holes of 1–4 px (median) | 11.3% / 1,128 / 314 (Y6 BAO: 11.3% / 1,223 / 346; DR2: 1.4% / 20 / 0) |
+| Build | 1 min local CPU; bank file 4.2 MB, SHA-256 `6ffd934c…7b2e01b8` |
+
+It masks as much of an interior tile as the Y6 masks (≈ 11%), with round bright-star holes, survey
+edges and many small holes, so it is a much harder test than `des_dr2`. At NSIDE 4096 it resolves holes
+down to about 1′, like the BAO mask; the Y6 joint mask (NSIDE 131072) shows more of the smallest holes.
+The hole counts use the same method as the other banks (connected masked regions per interior tile).
+
+![DES Y3 mask bank](figures/des_y3_v1_bank.png)
 
 ## Y6 sources
 
@@ -114,6 +141,8 @@ The three most-masked interior val masks of the BAO bank, with 64 × 64 px (26�
 
 - **`des_dr2`** is the default (the advisor's choice): the DES imaging footprint with its edges and
   poorly covered areas, but no foreground holes.
+- **`des_y3`** is the mask of the real DES Y3 data we plan to use, with edges and foreground holes. It
+  is the one to test with before using Y3 data, and the proposed harder real-survey condition.
 - **`des_joint`** is the closer match to a real DES weak-lensing analysis: the joint mask is the
   footprint of the Y6 cosmology analyses, and it keeps the small holes and their sharp edges, which
   are what makes inpainting hard.

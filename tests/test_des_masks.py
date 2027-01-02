@@ -177,8 +177,12 @@ def test_dr2_coverage_undoes_float32_rounded_pixel_numbers(lon0, lat0, spacing):
         HealpixFootprint.from_dr2_coverage(np.repeat(rows, 20))
 
 
-def test_healpix_footprint_from_a_fits_table_like_the_y6_bao_mask(tmp_path):
-    """A RING-ordered FITS pixel table (HPIX_4096, FRAC_DET_GRIZ, NSIDE, NEST=0), as in DESY6BAO_mask.fits.gz."""
+@pytest.mark.parametrize("pix_name, frac_name, file_name", [
+    ("HPIX_4096", "FRAC_DET_GRIZ", "bao_mask.fits.gz"),  # DESY6BAO_mask.fits.gz
+    ("HPIX", "FRACGOOD", "y3_mask.fits"),  # the DES Y3 mask (y3_gold_2.2.1_RING_joint_..._mask.fits)
+])
+def test_healpix_footprint_from_a_fits_table_like_the_des_masks(tmp_path, pix_name, frac_name, file_name):
+    """A RING-ordered FITS pixel table (HPIX*, FRAC*, NSIDE, NEST=0), as in the DES Y3 mask and the Y6 BAO mask."""
     pytest.importorskip("astropy_healpix")
     import astropy.units as u
     from astropy.io import fits
@@ -189,10 +193,10 @@ def test_healpix_footprint_from_a_fits_table_like_the_y6_bao_mask(tmp_path):
     nside, r = 1024, 1.0
     pix = HEALPix(nside, order="ring").cone_search_lonlat(60 * u.deg, -30 * u.deg, r * u.deg)
     frac = np.where(np.arange(pix.size) % 4 == 0, 0.3, 1.0)  # a quarter of the pixels partly observed
-    table = fits.BinTableHDU.from_columns([fits.Column("HPIX_4096", "K", array=pix),
-                                           fits.Column("FRAC_DET_GRIZ", "D", array=frac)])
+    table = fits.BinTableHDU.from_columns([fits.Column(pix_name, "K", array=pix),
+                                           fits.Column(frac_name, "D", array=frac)])
     table.header["NSIDE"], table.header["NEST"] = nside, 0
-    path = tmp_path / "bao_mask.fits.gz"
+    path = tmp_path / file_name
     fits.HDUList([fits.PrimaryHDU(), table]).writeto(path)
 
     fp = HealpixFootprint.from_fits(path)
@@ -389,3 +393,31 @@ def test_phase1_report_skips_an_unbuilt_bank(built, tmp_path):
     obs = _with_bank(cfg, save_mask_bank(tmp_path / "bank.npz", random_bank(), {}))
     readme = write_phase1_report(cfg.build.output_dir, tmp_path / "rep2", obs)
     assert "mask bank `bank.npz`" in readme.read_text(encoding="utf-8")
+
+
+def _build_script():
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[1] / "scripts" / "build_des_mask_bank.py"
+    spec = importlib.util.spec_from_file_location("build_des_mask_bank_script", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_des_y3_level_and_build_script_option(tmp_path):
+    """The Y3 level reads its own bank, and the script asks for --download (naming the Y3 URL) if the file is missing."""
+    from pathlib import Path
+
+    from cosmicweb.data.des_masks import DES_Y3_MASK_URL
+
+    config = Path(__file__).resolve().parents[1] / "configs" / "data.yaml"
+    cfg = load_config(config, dataset_root=tmp_path)
+    spec = cfg.observation.mask("des_y3")
+    assert isinstance(spec, BankMaskSpec) and spec.bank.name == "des_y3_v1.npz"
+    assert DES_Y3_MASK_URL.endswith("y3_gold_2.2.1_RING_joint_redmagic_v0.5.1_wide_maglim_v2.2_mask.fits")
+
+    with pytest.raises(SystemExit, match="y3a2_files/redmagic"):
+        _build_script().main(["--config", str(config), "--dataset-root", str(tmp_path), "--level", "des_y3",
+                              "--y3-mask", str(tmp_path / "missing.fits")])

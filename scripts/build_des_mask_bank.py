@@ -12,6 +12,14 @@ passing rows' ``hpix_4096`` values to the ``--dr2-coverage`` path if it is missi
     python scripts/build_des_mask_bank.py --config configs/data.yaml --level des_dr2 \
         --dr2-coverage /path/to/des_dr2_coverage_riz.npy [--query]
 
+DES Y3 mask (level ``des_y3``): the footprint of the DES Y3 analyses (the Y3 Gold,
+redMaGiC and MagLim joint mask), the mask of the real Y3 data we plan to use. 327 MB
+of NSIDE 4096 RING pixels (≈ 0.86′) with their observed fraction ``FRACGOOD``, so
+holes smaller than ~1′ are not resolved. ``--download`` fetches it if missing
+(~40 min at the DES server's ~140 KB/s):
+
+    python scripts/build_des_mask_bank.py --config configs/data.yaml --level des_y3         --y3-mask /path/to/y3_gold_2.2.1_RING_joint_redmagic_v0.5.1_wide_maglim_v2.2_mask.fits [--download]
+
 Y6 joint mask (level ``des_joint``): the area used by all DES Y6 cosmology analyses
 (4031 deg²), at NSIDE 131072 with bright-star and foreground holes.
 ``--download`` fetches the 696 MB file from the DES release if it is missing. The
@@ -42,7 +50,7 @@ from pathlib import Path
 import numpy as np
 
 from cosmicweb.data import BankMaskSpec, load_config
-from cosmicweb.data.des_masks import (DES_Y6_BAO_MASK_URL, DES_Y6_JOINT_MASK_URL, HealpixFootprint, HealSparseFootprint,
+from cosmicweb.data.des_masks import (DES_Y3_MASK_URL, DES_Y6_BAO_MASK_URL, DES_Y6_JOINT_MASK_URL, HealpixFootprint, HealSparseFootprint,
                                       build_mask_bank, save_mask_bank)
 
 DR2_NSIDE = 4096
@@ -140,14 +148,16 @@ def main(argv=None) -> None:
     ap.add_argument("--level", default="des_dr2", help="mask level whose bank to build (default: des_dr2)")
     ap.add_argument("--dataset-root", help="override dataset_root from the config")
     src = ap.add_mutually_exclusive_group(required=True)
+    src.add_argument("--y3-mask", help="DES Y3 analysis mask (.fits), NSIDE 4096; the mask of the real Y3 data")
     src.add_argument("--y6-mask", help="DES Y6 joint footprint mask (.hsp)")
     src.add_argument("--y6-bao-mask", help="DES Y6 BAO mask (.fits.gz), NSIDE 4096; small and quick to download")
     src.add_argument("--dr2-coverage", help="cached .npy of NOIRLab des_dr2.coverage hpix_4096 values (default level)")
     src.add_argument("--hpix", help=".npy of exact footprint pixel indices (NSIDE 4096, NESTED)")
-    ap.add_argument("--download", action="store_true", help="download --y6-mask / --y6-bao-mask from the DES release if missing")
+    ap.add_argument("--download", action="store_true",
+                    help="download --y3-mask / --y6-mask / --y6-bao-mask from the DES release if missing")
     ap.add_argument("--query", action="store_true", help="download --dr2-coverage from NOIRLab if missing")
     ap.add_argument("--min-frac", type=float, default=0.0,
-                    help="--y6-bao-mask: drop pixels observed less than this fraction (default: keep all)")
+                    help="--y3-mask / --y6-bao-mask: drop pixels observed less than this fraction (default: keep all)")
     ap.add_argument("--npix", type=int, default=512, help="mask size in pixels; must match the maps (default 512)")
     ap.add_argument("--supersample", type=int,
                     help="sub-samples per pixel side (default: 4 for --y6-mask, 1 otherwise)")
@@ -163,7 +173,24 @@ def main(argv=None) -> None:
     if spec.bank.exists() and not args.overwrite:
         raise SystemExit(f"{spec.bank} exists; pass --overwrite to rebuild it")
 
-    if args.y6_mask:
+    if args.y3_mask or args.y6_bao_mask:  # FITS tables of NSIDE 4096 pixels with an observed fraction
+        name, url = ("DES Y3 mask", DES_Y3_MASK_URL) if args.y3_mask else ("DES Y6 BAO mask", DES_Y6_BAO_MASK_URL)
+        path = Path(args.y3_mask or args.y6_bao_mask)
+        if not path.is_file():
+            if not args.download:
+                raise SystemExit(f"{path} not found; pass --download to fetch it ({url})")
+            download(url, path)
+        fp = HealpixFootprint.from_fits(path, min_frac=args.min_frac)
+        area = fp.area_deg2
+        print(f"footprint: {path.name}, NSIDE {fp.nside} {fp.order}, {fp.pixels.size:,} pixels, {area:,.0f} deg²")
+        if not 3000 <= area <= 7000:
+            raise SystemExit(f"area {area:,.0f} deg² is not DES-like (~4000); wrong file or --min-frac?")
+        supersample = args.supersample or 1
+        meta = {"source": f"{name} ({path.name}, {url})", "nside": fp.nside,
+                "order": fp.order, "min_frac": args.min_frac, "n_footprint_pixels": int(fp.pixels.size),
+                "footprint_sha256": hashlib.sha256(fp.pixels.tobytes()).hexdigest(), "area_deg2": round(area, 1)}
+        title = name
+    elif args.y6_mask:
         path = Path(args.y6_mask)
         if not path.is_file():
             if not args.download:
@@ -177,22 +204,6 @@ def main(argv=None) -> None:
                 "nside": fp.nside_sparse, "order": "nested", "file_bytes": path.stat().st_size,
                 "file_sha256": file_sha256(path)}
         title = "DES Y6 joint mask"
-    elif args.y6_bao_mask:
-        path = Path(args.y6_bao_mask)
-        if not path.is_file():
-            if not args.download:
-                raise SystemExit(f"{path} not found; pass --download to fetch it ({DES_Y6_BAO_MASK_URL})")
-            download(DES_Y6_BAO_MASK_URL, path)
-        fp = HealpixFootprint.from_fits(path, min_frac=args.min_frac)
-        area = fp.area_deg2
-        print(f"footprint: {path.name}, NSIDE {fp.nside} {fp.order}, {fp.pixels.size:,} pixels, {area:,.0f} deg²")
-        if not 3000 <= area <= 7000:
-            raise SystemExit(f"area {area:,.0f} deg² is not DES-like (~4000); wrong file or --min-frac?")
-        supersample = args.supersample or 1
-        meta = {"source": f"DES Y6 BAO mask ({path.name}, {DES_Y6_BAO_MASK_URL})", "nside": fp.nside,
-                "order": fp.order, "min_frac": args.min_frac, "n_footprint_pixels": int(fp.pixels.size),
-                "footprint_sha256": hashlib.sha256(fp.pixels.tobytes()).hexdigest(), "area_deg2": round(area, 1)}
-        title = "DES Y6 BAO mask"
     elif args.dr2_coverage:
         path = Path(args.dr2_coverage)
         if not path.is_file():

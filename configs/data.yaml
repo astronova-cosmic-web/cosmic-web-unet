@@ -45,11 +45,14 @@ observation:
     # bank once with scripts/build_des_mask_bank.py (notebooks/des_masks.ipynb); the bank's meta records its source.
     #   des_dr2:   DES DR2 riz coverage from NOIRLab (frac_det_r,i,z > 0.5; effectively ≈ 3.4′): the default,
     #              chosen by the advisor (Dec 2026). Imaging coverage only: edges and gaps, no bright-star holes
+    #   des_y3:    DES Y3 analysis mask (Y3 Gold + redMaGiC + MagLim joint mask, NSIDE 4096, ≈ 0.86′): the mask of
+    #              the real Y3 data we plan to use (advisor, Jan 2027: focus on Y3). Edges and the larger holes
     #   des:       Y6 BAO mask (NSIDE 4096, ≈ 0.86′): edges and the larger holes. Cut for the BAO galaxy sample,
     #              so not the default; kept because the Phase 1 report and PR #38 use it
     #   des_joint: Y6 joint mask (NSIDE 131072, ≈ 1.6″): also every small bright-star hole
     # Path is relative to dataset_root. Optional min_coverage / max_coverage keep only bank masks in that
     # observed-fraction range, e.g. des_interior: {bank: <same file>, min_coverage: 0.85}.
     des_dr2:   {bank: generated_data/des_masks/des_dr2_v1.npz}
+    des_y3:    {bank: generated_data/des_masks/des_y3_v1.npz}
     des:       {bank: generated_data/des_masks/des_y6_v1.npz}
     des_joint: {bank: generated_data/des_masks/des_y6_joint_v1.npz}

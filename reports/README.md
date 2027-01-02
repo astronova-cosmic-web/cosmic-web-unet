@@ -20,7 +20,7 @@ To keep the repository fast and clean while making results easy for the team to 
 
 - [`phase1/`](phase1/README.md): dataset v1 build summary and observation QA.
 - [`progress/`](progress/README.md): progress reports for the team and advisor (PDF plus its generator).
-- [`des_masks/`](des_masks/README.md): DES survey mask banks (`mask=des_dr2` from NOIRLab DR2 coverage, the default; `mask=des`, `mask=des_joint` from Y6) and how they compare.
+- [`des_masks/`](des_masks/README.md): DES survey mask banks (`mask=des_dr2` from NOIRLab DR2 coverage, the default; `mask=des_y3` from Y3; `mask=des`, `mask=des_joint` from Y6) and how they compare.
 - [`baseline_val/`](baseline_val/summary.md): the pixel-loss baseline, seeds 0–2, on the full validation maps against Kaiser–Squires and a blank map (#17).
 - [`ps_loss/`](ps_loss/calibration.json): calibration of the power-spectrum loss weight λ and the stability runs (#19).
 - [`sweep/`](sweep/models.md): the loss-balance sweep, 4 weights × 3 seeds, and the pre-registered choice `selection.json` that the grid reads (#20).

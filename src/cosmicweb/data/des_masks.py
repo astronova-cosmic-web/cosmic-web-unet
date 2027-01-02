@@ -5,10 +5,12 @@ Building a bank (once, with ``scripts/build_des_mask_bank.py``):
 1. The footprint says where the survey can be used. The default is the DES DR2
    riz coverage from NOIRLab (:meth:`HealpixFootprint.from_dr2_coverage`, the
    advisor's choice): the imaging footprint at ≈ 3.4′, without foreground holes.
-   The DES Y6 masks also work: the joint footprint mask (:class:`HealSparseFootprint`,
-   the Y6 cosmology area, 4031 deg², NSIDE 131072 ≈ 1.6″, with the holes around
-   bright stars, large galaxies and other foregrounds) and the BAO mask
-   (:meth:`HealpixFootprint.from_fits`).
+   The DES Y3 analysis mask (:meth:`HealpixFootprint.from_fits`, NSIDE 4096 ≈ 0.86′,
+   the footprint of the Y3 shape catalogue and lens samples) matches the real data
+   we plan to use. The DES Y6 masks also work: the joint footprint mask
+   (:class:`HealSparseFootprint`, the Y6 cosmology area, 4031 deg², NSIDE 131072 ≈ 1.6″,
+   with the holes around bright stars, large galaxies and other foregrounds) and the
+   BAO mask (:meth:`HealpixFootprint.from_fits`).
 2. The footprint's declination band is tiled with non-overlapping square
    gnomonic (tangent-plane) cutouts, each the size of one map (3.5°, 512² px).
 3. Each map pixel is sampled at ``supersample²`` points; it is observed (1) if at
@@ -35,7 +37,7 @@ import numpy as np
 
 from .splits import SPLITS
 
-__all__ = ["BankMaskSpec", "DES_Y6_BAO_MASK_URL", "DES_Y6_JOINT_MASK_URL", "HealSparseFootprint", "HealpixFootprint",
+__all__ = ["BankMaskSpec", "DES_Y3_MASK_URL", "DES_Y6_BAO_MASK_URL", "DES_Y6_JOINT_MASK_URL", "HealSparseFootprint", "HealpixFootprint",
            "MaskBank", "assign_mask_splits", "build_mask_bank", "cutout_mask",
            "gnomonic_lonlat", "load_mask_bank", "save_mask_bank", "tile_centres"]
 
@@ -157,7 +159,7 @@ class HealpixFootprint:
 
     @classmethod
     def from_fits(cls, path: str | Path, min_frac: float = 0.0) -> HealpixFootprint:
-        """Footprint from a FITS table of HEALPix pixels, like the DES Y6 BAO mask.
+        """Footprint from a FITS table of HEALPix pixels, like the DES Y3 mask or the Y6 BAO mask.
 
         The table needs one ``HPIX*`` column and ``NSIDE`` and ``NEST`` (or
         ``ORDERING``) header keywords. If it has a ``FRAC*`` column (fraction of
@@ -234,6 +236,8 @@ class HealpixFootprint:
         return cls(pixels, 4096, order="nested")
 
 
+DES_Y3_MASK_URL = ("https://desdr-server.ncsa.illinois.edu/despublic/y3a2_files/redmagic/"
+                   "y3_gold_2.2.1_RING_joint_redmagic_v0.5.1_wide_maglim_v2.2_mask.fits")
 DES_Y6_BAO_MASK_URL = ("https://desdr-server.ncsa.illinois.edu/despublic/y6a2_files/y6_bao/Data/Mask/"
                        "DESY6BAO_mask.fits.gz")
 DES_Y6_JOINT_MASK_URL = ("https://desdr-server.ncsa.illinois.edu/despublic/y6a2_files/y6_psf/final_version/"
