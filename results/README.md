@@ -62,6 +62,7 @@ To evaluate it against Kaiser–Squires and the blank map, put it at `<runs dir>
 | `des_masks_colab_executed.ipynb` | Y6 BAO mask bank on Colab (#38) |
 | `des_masks_joint_colab_executed.ipynb` | Y6 joint mask bank on Colab, `des_joint` (#38) |
 | `des_masks_dr2_colab_executed.ipynb` | DES DR2 mask bank on Colab, `des_dr2`, the default (#42, #8) |
+| `des_masks_y3_colab_executed.ipynb` | DES Y3 mask bank on Colab, `des_y3` (#61, #8); identical to the local build |
 
 ## Adding a run
 
