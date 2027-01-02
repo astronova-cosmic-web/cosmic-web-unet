@@ -34,6 +34,7 @@ generated_data/
     dataset.json              geometry, counts, fingerprint, leakage check, build config
   des_masks/                  real-survey mask banks (built by scripts/build_des_mask_bank.py)
     des_dr2_v1.npz            mask=des_dr2 (default): DES DR2 riz coverage, 429 masks (300/64/65)
+    des_y3_v1.npz             mask=des_y3: DES Y3 analysis mask, 395 masks (277/59/59)
     des_y6_v1.npz             mask=des: DES Y6 BAO mask, 407 masks (285/61/61)
     des_y6_joint_v1.npz       mask=des_joint: DES Y6 joint mask, 404 masks (283/60/61)
     *.png                     QA figures written by each build
@@ -61,6 +62,7 @@ To fetch only part of it, pass e.g. `allow_patterns=["generated_data/des_masks/*
 
 - **MassiveNuS:** Liu et al. 2018, *MassiveNuS: cosmological massive neutrino simulations*, JCAP 03, 049. The convergence maps are theirs; cite them in anything that uses this data, and follow the Columbia Lensing terms for the simulation products.
 - **DES DR2 coverage** (`des_dr2`): DES Collaboration, Abbott et al. 2021, ApJS 255, 20, from the NOIRLab Astro Data Lab table `des_dr2.coverage`.
+- **DES Y3 mask** (`des_y3`): the Y3 Gold, redMaGiC and MagLim joint mask from the public DES Y3 release; Y3 Gold: Sevilla-Noarbe et al. 2021, ApJS 254, 24.
 - **DES Y6 masks** (`des`, `des_joint`): the BAO mask and the joint footprint mask from the public DES Y6 release.
 
 How each file was built: `docs/data.md` and the notebooks `data_pipeline.ipynb` and `des_masks.ipynb` in the GitHub repository.
