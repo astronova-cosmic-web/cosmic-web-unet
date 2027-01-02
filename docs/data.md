@@ -100,7 +100,7 @@ too quiet; results from before that change are not comparable.
 The noise and mask levels are **survey-based defaults until agreed with the advisor (task 0.4).**
 
 **DES survey masks (`mask=des_dr2`).** Real survey geometry, cut from a DES footprint map. There
-are three sources, each with its own bank and mask level; build each bank once with
+are four sources, each with its own bank and mask level; build each bank once with
 `notebooks/des_masks.ipynb` (`SOURCE`), or:
 
 - **DES DR2 coverage (level `des_dr2`, default):** the advisor's choice (Dec 2026). The NOIRLab Astro
@@ -123,6 +123,17 @@ are three sources, each with its own bank and mask level; build each bank once w
 
   ```bash
   python scripts/build_des_mask_bank.py --config configs/data.yaml --level des_dr2 --dr2-coverage /content/drive/MyDrive/Astronova/Research/DataSet/external/des_dr2_coverage_riz.npy --query
+  ```
+
+- **DES Y3 mask (level `des_y3`):** `y3_gold_2.2.1_RING_joint_redmagic_v0.5.1_wide_maglim_v2.2_mask.fits`,
+  327 MB, the footprint of the DES Y3 analyses (the Y3 Gold, redMaGiC and MagLim joint mask), so the
+  mask of the real Y3 data we plan to use (the advisor asked us to focus on Y3, Jan 2027). It lists
+  20.4 M NSIDE 4096 RING pixels (≈ 0.86′) with their observed fraction `FRACGOOD`. Like the BAO mask,
+  it has the survey edges and the larger foreground holes; holes smaller than ~1′ are not resolved.
+  The download takes about 40 min at the DES server's speed.
+
+  ```bash
+  python scripts/build_des_mask_bank.py --config configs/data.yaml --level des_y3 --y3-mask /content/drive/MyDrive/Astronova/Research/DataSet/external/y3_gold_2.2.1_RING_joint_redmagic_v0.5.1_wide_maglim_v2.2_mask.fits --download
   ```
 
 - **Y6 BAO mask (level `des`):** `DESY6BAO_mask.fits.gz`, 71 MB, the footprint of the DES Y6 BAO

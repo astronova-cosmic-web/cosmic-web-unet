@@ -15,7 +15,7 @@ Exploration notebooks and figure generation. Keep heavy logic in src/.
 | `evaluate_test.ipynb` | The single final evaluation on the held-out test split, once the analysis is frozen (#23) |
 | `des_gate.ipynb` | DES feasibility gate (#24): proposed checks and thresholds (confirm with the advisor), writes `reports/gate/decision.md` |
 | `hf_upload.ipynb` | Upload dataset v1 and the DES mask banks from Drive to the private Hugging Face dataset (re-runnable) |
-| `des_masks.ipynb` | Build the DES survey mask banks once: `mask=des_dr2` (DES DR2 coverage from NOIRLab, default), `mask=des` (Y6 BAO mask) or `mask=des_joint` (Y6 joint mask), set by `SOURCE` |
+| `des_masks.ipynb` | Build the DES survey mask banks once: `mask=des_dr2` (DES DR2 coverage from NOIRLab, default), `mask=des_y3` (DES Y3 mask), `mask=des` (Y6 BAO mask) or `mask=des_joint` (Y6 joint mask), set by `SOURCE` |
 
 ## Phase 3–4: the order
 
